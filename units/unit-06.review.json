@@ -1,0 +1,67 @@
+{
+  "unit": 6,
+  "verdict": "PASS",
+  "score": 8.7,
+  "criteria": {"accuracy": 9, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0; check_unit.py 0 errors, 0 warnings (7039 words, 156% of budget). I planted 13 wrong numbers, one at a time, in a scratch copy of the notes and verify.py: 4.69->4.96, total ALE 525,000->552,000, laptop net 15,000->51,000, try leverage 0.56->0.65, Q2 ALE 400,000->300,000, Q12 A leverage 3->4, 6.2 check ALE 50,000->60,000, code output SLE 750,000->570,000, Q12 B net -150,000->-105,000, 'by 250,000'->'by 205,000', Q12 input EF 0.05->0.06, example ARO 0.2->0.3, 6.2 check ARO 0.25->0.4. Verify failed (exit 1) on all 13, and the clean copy passed. Not caught: the prose 'once in five years is 0.2' (0.2->0.5 still passes). The real files were not touched. I recomputed these by hand: the 6.2 example (SLE 1,500,000/750,000/150,000; ALE 525,000; backup reduction 375,000, net 295,000, leverage 4.6875; laptop 45,000/15,000/1.5), the try (225,000, -175,000, 0.5625), Q2 (200,000; 400,000) and Q12 (500,000; A 50,000/450,000/300,000/3; B 200,000/300,000/-150,000/0.667). All are correct. interactive.py check: ok. I ran the page's own compute() against an independent Python reference on 1000 random cases with random controls: ALE before and after, and net benefit, matched on all 1000. Leverage differed on 2 exact-half cases only because my reference used Python's round-half-to-even, so this is not a page fault. The callout task (backup only gives net +295,000; adding monitoring gives net -67,500, so it goes down) matches the page.",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "6.2 hook ('has Rs 100,000 for security this year') vs Example 'Risk analysis for a savings cooperative' step 6 ('Both are worth buying; the backup comes first')",
+      "problem": "The two controls cost Rs 80,000 + Rs 30,000 = Rs 110,000, which is more than the Rs 100,000 budget given in the hook. A careful student will notice that 'both are worth buying' cannot be done with that budget, and the unit never says so.",
+      "fix": "Either raise the hook budget to Rs 150,000, or end step 6 with: 'Both are worth buying, but together they cost Rs 110,000, over the Rs 100,000 budget, so the backup (higher leverage) is bought first and the laptop control waits or needs extra funds.'"
+    },
+    {
+      "severity": "minor",
+      "location": "6.5 comparison table, row 'Protects', Patent cell: 'The invention (idea and how it works)'",
+      "problem": "This is left over from round 1, issue 5. The definition and the misconception box now say that pure ideas cannot be patented, but the table still says a patent protects the 'idea'. Students revise from tables.",
+      "fix": "Change the cell to 'The invention: how it works, not just one written form'."
+    },
+    {
+      "severity": "minor",
+      "location": "6.5 Example 'Which protection for each part of the booking app?', step 4",
+      "problem": "'had access to the code, so the method was not secret' is too strong. If the firm got the code improperly (stolen or leaked by staff under an NDA), that is misappropriation, and trade-secret law still helps the team. The hook does not say how the firm read the code.",
+      "fix": "Write: 'If the firm read the code legally (the app shipped it, or the firm reverse-engineered it), the method is no longer secret, and without a patent the team cannot stop it being reused. If the code was stolen or leaked in breach of an NDA, the team can still act under trade-secret law.'"
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/risk-ale-calculator.html results table, 'SLE' column",
+      "problem": "The SLE column shows the SLE after the controls (sle1), but it sits next to 'ALE before', which uses the SLE before the controls. With the backup on, the ransomware row reads SLE 250,000, ARO 0.2, ALE before 300,000, and 250,000 × 0.2 does not give 300,000. This can confuse a student who checks the row by hand.",
+      "fix": "Rename the header to 'SLE after', or show 'before → after' in the SLE cell the same way the EF cell does (e.g. '1,500,000 → 250,000')."
+    },
+    {
+      "severity": "minor",
+      "location": "Model answers: 6.8 check 3 ('duty of care', 'economic harm'); 6.4 check 2 (hot site 'expensive', cold site 'cheap'); 6.5 check 3 ('a patent does not apply to artistic works'); Q8 ('structurally sound building', 'away from water pipes', 'Kathmandu lies in a seismic zone')",
+      "problem": "The style notes allow only facts taught in the body. These phrases are not in the body. 'Duty of care' is also a legal term that is never defined.",
+      "fix": "Add to the body: in 6.4, 'a hot site costs much more than a cold site'; in 6.8, after negligence, 'a **duty of care** (a legal duty to avoid causing foreseeable harm)'. Remove or reword the rest, e.g. Q8 'keep equipment off the floor (6.4)'; 6.5 check 3 'patents protect inventions, not artistic works such as pictures (6.5 definition)'."
+    },
+    {
+      "severity": "minor",
+      "location": "Terms used without a definition: 'surges' (6.4 Power, bold but not glossed), 'gross negligence' (6.8 CrowdStrike example step 3), 'EISP/ISSP/SysSP' (6.3, abbreviations never written out), 'Falcon sensor' (6.8 example step 1); idioms 'loan shark' (6.6 example) and 'arguably' (6.1 answer 2)",
+      "problem": "Every term must be defined before use, and the readers use English as a second language. A student cannot write out 'EISP' in an exam if it is never expanded.",
+      "fix": "surges: '(longer periods of high voltage)'; gross negligence: '(extreme carelessness, far worse than ordinary negligence)'; write 'Enterprise information security policy (EISP)', 'Issue-specific security policy (ISSP)', 'System-specific security policy (SysSP)' at first use; 'the Falcon sensor (CrowdStrike's security program on each PC)'; replace 'loan shark' with 'an illegal money lender' and 'arguably' with 'possibly also'."
+    },
+    {
+      "severity": "minor",
+      "location": "6.9 Example laws: 'The US Computer Fraud and Abuse Act (first passed in 1984, expanded as the Computer Fraud and Abuse Act in 1986, amended since)'",
+      "problem": "The name of the act is repeated inside its own bracket, so the sentence reads as if the act was renamed to its own name. The 1984 law had a longer name.",
+      "fix": "Write: 'The US Computer Fraud and Abuse Act of 1986 (it expanded a 1984 computer-crime law and has been amended since)'."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q8 (about 140 words), Q9 (about 150), Q11 (about 365), Q12 (about 360)",
+      "problem": "The exam pattern in course.json expects about 250 words for 5 marks and 500 for 10 marks. These model answers are 55 to 75% of that, so students may underestimate how much to write. The content is correct and covers the marking points.",
+      "fix": "In Q8 and Q9, add one sentence of explanation or example per point. In Q11, add a short example of each protection (booking app from 6.5). In Q12, add a sentence on qualitative factors (patient safety, the law on medical records) and one on the incident response steps (6.1). Aim for about 230 words for 5 marks and 450 for 10 marks."
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-06.verify.py",
+      "problem": "The prose 'once in five years is 0.2' (6.2 formulas paragraph) is not checked. Planting 0.5 there still passes.",
+      "fix": "Add grab(r'once in five years is #', ...) and assert that it equals 1/5."
+    }
+  ],
+  "strengths": [
+    "All 11 round-1 issues are fixed. Q11 and the 6.5 table no longer say copyright needs publication. Email monitoring is qualified by country. Pfleeger's five reasons now include acceptance of computer terminology, and 'political impact' and 'complexity' are added and carried into the Q10 marking points. Figure 6.6 now has an off-duty path. The patent definition is fixed. CrowdStrike step 3 now cites Delta and gross negligence. The CFAA is dated 1984/1986. Glosses were added. The untaught answer facts now appear in the body. BCP and incident-response steps and buyer remedies were added. The page no longer scrolls sideways on phones, and controls now apply min(), so they never raise an estimate.",
+    "I checked these against Pfleeger and Whitman & Mattord, and they are accurate: the seven plan parts, six risk-analysis steps, risk exposure and leverage, the three policy audiences and four qualities, the complete/revolving/selective backup and cold/hot site terms, the five properties of information as an object, the merchantability and fitness warranties, UCITA (Maryland and Virginia), and the EISP/ISSP/SysSP levels. Dates are right: Gorkha April 2015; CrowdStrike 19 July 2024 with about 8.5 million PCs; Project Zero 90 days; Budapest 2001; ETA 2063 = 2008; Nepal Copyright Act 2059 = 2002."
+  ]
+}

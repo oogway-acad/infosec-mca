@@ -1,0 +1,86 @@
+{
+  "unit": 3,
+  "verdict": "FAIL",
+  "score": 8.1,
+  "criteria": {"accuracy": 7, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0. Mutation test on a copy (units/ + interactive/ in scratch): 27 of 27 planted wrong numbers made it fail (Kathmandu address, Slammer time, salami Rs, covert-channel seconds, paging 37,576 and Q10 23,432, 62^8 hours, PIN days and Q4 minutes, FAR/FRR, TOTP codes, worm try hours, Diceware years, mode 750, segment 13,999, PBKDF2 hex, 7 of 8 bytes, BLP/Biba table, base/bounds, segment 22,500, Q11/Q14 times, price example); a no-op plant passed as expected. Independently rechecked: Q10 paging (7,096; 23,432; page 3 traps), Diceware 7776^5 = 2.843e19 -> 90.1 years, 95^12/1e10 = 1.7 million years, biometric FAR/FRR at 60 and 72, salami 1.855 paisa, TOTP 94287082/287082/359152 (RFC 4226/6238 values). Also compiled greet.c with gcc 13.3 on Ubuntu 24.04 (output matches the notes) and ran flawfinder 2.0.20 on login.c (findings match the notes exactly). interactive.py check: 3/3 pages ok; drove all three pages in headless Chrome against independent references on 1,000 random inputs (300 buffer copies with/without canary and checked mode, 300 password policies, 400 label pairs): 0 mismatches. lint (check_unit.py): 0 errors, 0 warnings, 153% of word budget.",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "3.2 interactive callout (buffer-overflow.html), second task 'switch the canary on, type Lalitpur (8 letters) and predict whether the program aborts'; page constant CANARY = [0xe7, 0x5a, 0x91, 0xc4] and selfTest line 'Lalitpur with canary' expecting 'aborted'",
+      "problem": "The page shows '*** stack smashing detected ***' for an 8-letter name, and the callout's intended answer is 'it aborts'. On the real system the notes compile on (gcc 13.3, Ubuntu 24.04, glibc) the canary's lowest byte is always 0x00 (a terminator canary, designed exactly so that a string copy's trailing zero byte does not change it). I compiled the notes' greet.c: './greet Lalitpur' prints 'Hello, Lalitpur' and exits 0; './greet Kathmandu' aborts. A student who trusts the page learns the opposite of how real canaries behave for the off-by-one case, and will be contradicted in the lab.",
+      "fix": "Make the page's canary start with a zero byte like glibc's, e.g. CANARY = [0x00, 0x5a, 0x91, 0xc4], and say in the page text and in 3.2's defenses table that the canary's first byte is zero so a lone string terminator does not trip it. Change the callout's second task to: 'switch the canary on, predict whether Lalitpur (8 letters) aborts and whether Kathmandu (9 letters) aborts', expected answers no and yes. Update selfTest ('Lalitpur with canary' -> 'normal' with the name's neighbour byte still 00; 'Kathmandu with canary' -> 'aborted') and the verify.py assertion if it checks the canary."
+    },
+    {
+      "severity": "major",
+      "location": "3.11 Biba definition callout ('The simple integrity property: ... no read down. The *-integrity property: ... no write up') and Q5-style exam use",
+      "problem": "The notes use Biba's original/Bishop naming. Pfleeger's Security in Computing, which the style notes name as the main text for this syllabus's wording, states Biba differently: its 'Simple Integrity Property' is the write rule (s may modify o only if I(s) >= I(o)) and its 'Integrity *-Property' is stated in terms of what s has read. A student answering 'simple integrity property = no read down' could be marked against Pfleeger's wording. The rules themselves are right; the names are the risk.",
+      "fix": "Keep the rules, and add one sentence after the Biba definition: 'Pfleeger states the same two rules with the write rule first and calls it the simple integrity property; in an exam, give the rule (no read down, no write up) as well as its name.' Mirror this in the Q5-type answers and the security-models page reason text if desired."
+    },
+    {
+      "severity": "minor",
+      "location": "3.4 Trapdoors: 'In his 1984 Turing Award lecture, \"Reflections on Trusting Trust\"'",
+      "problem": "Thompson (with Ritchie) received the 1983 Turing Award and gave the lecture in October 1983; it was published in Communications of the ACM in August 1984. '1984 Turing Award lecture' is a wrong date.",
+      "fix": "Write 'In his Turing Award lecture \"Reflections on Trusting Trust\" (given 1983, published 1984)'."
+    },
+    {
+      "severity": "minor",
+      "location": "3.8 ACL vs capability table, row 'Example': 'Linux process capabilities, Android permission grants [verify]'",
+      "problem": "Linux 'capabilities' (CAP_NET_ADMIN etc.) are privileges held by a process, not unforgeable tokens naming an object and rights; they are a misleading example of the capability concept just defined. Android permissions are also per-app privileges.",
+      "fix": "Replace with clearer capability examples: 'an open file descriptor (a handle) passed between processes; a Kerberos ticket (3.9)', and drop the [verify]."
+    },
+    {
+      "severity": "minor",
+      "location": "3.9 Figure 3.12, message 'Ticket-granting ticket + key (sealed with ram's key)'",
+      "problem": "Reads as if the TGT itself is sealed with Ram's key. The TGT is encrypted with the TGS's secret key; only the session key part of the reply is sealed with Ram's key. The text's ticket definition ('encrypted with a server's secret key') is right, so the figure contradicts it.",
+      "fix": "Relabel to 'TGT (sealed for TGS) + session key (sealed with ram's key)' or add one sentence under the figure saying so."
+    },
+    {
+      "severity": "minor",
+      "location": "3.3 'Signatures and why they fail': 'A polymorphic virus changes its appearance each time ..., for example by encrypting its body with a new key'",
+      "problem": "Encrypting the body with a new key alone gives an encrypted virus whose decryption routine stays constant and is itself a signature; polymorphism means the decryptor also mutates.",
+      "fix": "Add: '... with a new key, and also changes the small decryption routine, so no fixed byte pattern remains.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Answers 3.5 Q2 ('%x or %n in the input makes printf read or write stack memory'), 3.3 Q3 ('patches, firewalls'), 3.7 Q3 ('external fragmentation', 'a page may hold parts of different objects')",
+      "problem": "Model answers use facts not taught in the body (%n writing memory, firewalls, external vs internal fragmentation), against the style note that model answers use only facts taught in the unit body.",
+      "fix": "Either add one clause to the body (3.5 example step 2: '%n even writes to memory'; 3.7 segmentation paragraph: 'gaps between variable-size segments, called external fragmentation') or remove those phrases from the answers."
+    },
+    {
+      "severity": "minor",
+      "location": "3.5 Developmental controls 'Hazard analysis: ... (HAZOP, ...)'; 3.9 factors table 'SIM-swapped'; 3.13 'the seL4 microkernel'; 3.14 'Linux Security Modules framework'",
+      "problem": "Terms used without definition for second-language readers: HAZOP, SIM swap, microkernel, Linux Security Modules (LSM).",
+      "fix": "Gloss each in a few words: 'HAZOP (hazard and operability study)', 'SIM swap (an attacker gets your phone number moved to their SIM)', 'microkernel (a very small OS kernel)', 'Linux Security Modules (hooks in the kernel where security checks plug in)'."
+    },
+    {
+      "severity": "minor",
+      "location": "3.12 Trusted OS design",
+      "problem": "Pfleeger's trusted-OS design elements include separation/isolation and virtualization (virtual memory and virtual machines giving each user a separate machine) alongside kernelized and layered design; virtualization is not mentioned.",
+      "fix": "Add a short paragraph under 'The security kernel and its layers': 'Virtualization gives each user a virtual machine or virtual memory, so the OS can separate users completely; a hypervisor is then part of the TCB.'"
+    },
+    {
+      "severity": "minor",
+      "location": "3.3 misconception 'That is why worms spread in minutes and viruses in days.'",
+      "problem": "Over-general: many worms spread slowly and macro/e-mail viruses have spread worldwide within hours.",
+      "fix": "Soften to 'That is why worms can spread in minutes, while viruses usually wait for people to share and open files.'"
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/buffer-overflow.html, Running code panel at 1200 px desktop width",
+      "problem": "The code lines are clipped ('// no size', 'jump to return addres') in the desktop screenshot, and the panel shows void greet(char *input) while the notes' compiled program is int main(argc, argv).",
+      "fix": "Shorten the comments or allow wrapping (white-space: pre-wrap) in the code panel, and add one line in the page text: 'greet() here is the notes' main() written as a function.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Whole unit length",
+      "problem": "153% of the word budget, above the style note's aim of 130-150% (lint passes).",
+      "fix": "Trim about 300 words of prose, e.g. the Q13 model answer's design-principle paragraph repeats the table nearly word for word."
+    }
+  ],
+  "strengths": [
+    "Every number is code-checked and the verify script catches planted errors reliably; the compiler and flawfinder outputs are real.",
+    "All three interactive pages agree with independent references on 1,000 random inputs.",
+    "Security models, TCSEC/CC, SELinux and Windows facts are accurate and tied back to policies, models and the reference monitor."
+  ]
+}

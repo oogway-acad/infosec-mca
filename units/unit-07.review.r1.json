@@ -1,0 +1,73 @@
+{
+  "unit": 7,
+  "verdict": "FAIL",
+  "score": 8.1,
+  "criteria": {"accuracy": 7, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0. Planted 11 wrong values in a scratch copy (example 4% share, example deadline weekday, try fine, try deadline hour, Q5 share, lab total A, table row B score, try total E, masked-phone code output, check-3 share and cap); all 11 caught, real files untouched. Recomputed independently: 6 Mar 2026 is a Friday and +72 h = Mon 9 Mar 16:30; 22 Apr 2026 is a Wednesday and +72 h = Sat 25 Apr 09:00; 4% x 400 = 16 < 20 so cap 20; 4% x 1000 = 40; 2% x 900 = 18 > 10; lab totals -3/+3/-2, quiet-fix totals +2/0 and -1 after the what-if. check_unit.py: 0 errors, 0 warnings (156% of budget). interactive.py check: ethics-scorecard.html ok; screenshots fine on desktop and phone. Also drove the page with 300 random score/rule settings via puppeteer against an independent reference of totals and the agree/disagree/no-clear-answer message: 0 mismatches. Both callout predictions (D vs E disagree; customers -5 makes both pick E) match the page.",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "7.1 'The Electronic Transactions Act 2063 (2008)', offences table, row 'Damage to a computer or information system (s. 46)'",
+      "problem": "Maximum fine is given as Rs 2,000,000. No source supports this. Secondary summaries of s. 46 give Rs 200,000 (some English translations print 'two thousand Rupees'), with up to 3 years. The [verify] tag does not stop a student learning a figure that is 10 times too high.",
+      "fix": "Change to '3 years, Rs 200,000 or both [verify]' and keep the [verify] for the teacher to check against the Law Commission text."
+    },
+    {
+      "severity": "major",
+      "location": "Answers, 7.2 check answer 2 (and 7.2 issue 8 'Piracy')",
+      "problem": "The answer states without [verify] that installing one licence on 30 PCs breaches 'the Copyright Act and the ETA'. ETA s. 44 is about pirating, destroying or altering computer *source code*. Whether it covers unlicensed installs of binaries is doubtful, and the body flags it [verify] while the answer states it as fact.",
+      "fix": "In the answer, rely on the Copyright Act 2059 only: '29 copies breach copyright (piracy) under the Copyright Act 2059'. In the body, say 'and possibly section 44 of the ETA, which covers source code [verify]'."
+    },
+    {
+      "severity": "major",
+      "location": "Answers, Q11 model answer, last paragraph",
+      "problem": "The model answer uses facts the body never teaches: that Nepal has no single independent data-protection authority, and that the GDPR authority is 'independent'. The style rule says model answers may use only facts taught in the body.",
+      "fix": "Add one sentence to 7.1 (for example under the comparison table): 'Nepal has no separate data-protection authority like the EU's independent supervisory authorities [verify].' Or remove those claims from the model answer."
+    },
+    {
+      "severity": "minor",
+      "location": "7.1 offences table, row 'Computer fraud (s. 52)'",
+      "problem": "'Varies' is vague. Secondary sources give up to 2 years, Rs 100,000 or both. Students are left with no figure to remember.",
+      "fix": "Write '2 years, Rs 100,000 or both [verify]'."
+    },
+    {
+      "severity": "minor",
+      "location": "Key terms row 'GDPR', and Q11 model answer paragraph 3",
+      "problem": "Both say 'in force since 25 May 2018'. The GDPR entered into force on 24 May 2016 and has *applied* since 25 May 2018. The body gets this right ('applied since').",
+      "fix": "Change both to 'applies since 25 May 2018'."
+    },
+    {
+      "severity": "minor",
+      "location": "7.1 'GDPR: an international model', sentence 'A Kathmandu software company that runs a payroll system for a German client must follow it.'",
+      "problem": "This is overstated. A non-EU processor working for an EU controller is bound mainly through the Article 28 contract; it is not caught directly by Article 3(2) just for that (EDPB Guidelines 3/2018). Also, the comparison table says 'EU residents', but GDPR protects people who are *in* the EU, whatever their residence.",
+      "fix": "Write '... must in practice follow it, because the German client's contract requires GDPR-level protection'. In the table, change 'EU residents' data' to 'data of people in the EU'."
+    },
+    {
+      "severity": "minor",
+      "location": "7.1 'The Constitution of Nepal (2015)', Article 28 sentence",
+      "problem": "The constitution's privacy article lists person, residence, property, document, data, correspondence and character. 'Body' comes from the Privacy Act, not Article 28.",
+      "fix": "Replace 'a person's body, residence...' with 'a person's privacy and their residence, property, documents, data, correspondence and character'."
+    },
+    {
+      "severity": "minor",
+      "location": "7.1 GDPR paragraph and comparison table; 7.2 'Law and ethics are not the same'",
+      "problem": "Several terms are used without a definition, which is hard for second-language readers: 'supervisory authority', 'turnover', 'processors' (the table only defines controllers) and 'whistle-blower' (only explained later, in Answers).",
+      "fix": "Add short glosses in the text: 'supervisory authority (the national data-protection regulator)', 'turnover (total sales income in a year)', 'processor (a firm that processes data for a controller)', and 'whistle-blower (an insider who exposes wrongdoing)'."
+    },
+    {
+      "severity": "minor",
+      "location": "7.2 example 'keystroke logging', step 5",
+      "problem": "R1 says 'only with notice *and consent*'. Option B gives notice but no consent step, yet it is judged to break no rule. A careful student will spot the gap.",
+      "fix": "Either reword R1 as 'only with clear notice and for a stated purpose' (and update the page's RULES text to match), or add to B 'students accept the lab-use policy at login'."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q7 model answer",
+      "problem": "'Penalties include imprisonment of up to a few years and fines' is too vague to earn a mark. The body gives concrete maximums.",
+      "fix": "Give two concrete penalties from the table, for example 'unauthorized access: up to 3 years, Rs 200,000 or both; publishing illegal material: up to 5 years, Rs 100,000 or both'."
+    }
+  ],
+  "strengths": [
+    "The verify script is thorough: it catches every planted number and ties the interactive page's data to the notes.",
+    "The ethics scorecard page is correct under 300 random inputs and fits the callout's predictions exactly."
+  ]
+}

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inference lab: statistics that leak</title>
+<meta name="description" content="Ask COUNT, SUM and AVG queries on a ten-student hostel table, switch on query-set-size restriction and rounding, and use direct, mean and tracker attacks to recover one student's fine or scholarship from allowed statistics.">
+<meta name="topic" content="4.4">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 330px minmax(0, 1fr) 320px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); }
+input[type=text], input[type=number], select { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; min-width: 0; }
+input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+button { font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.clause { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.2fr); gap: 6px; margin-bottom: 6px; }
+.join { margin: 4px 0 6px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.presets button { font-size: 13px; font-weight: 500; text-align: left; }
+.ctl { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.ctl input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+.ctl label { color: var(--ink); font-size: 14px; }
+.ctl input[type=number] { width: 70px; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+[hidden] { display: none !important; }
+pre:empty { display: none; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; white-space: pre-wrap;
+  font: 13px/1.6 ui-monospace, monospace; }
+.answer { font-size: 28px; font-weight: 700; margin: 4px 0 2px; }
+.sub { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td.n { text-align: right; font-family: ui-monospace, monospace; }
+.tablewrap th, .tablewrap td { overflow-wrap: normal; white-space: nowrap; padding: 4px; font-size: 13px; }
+tr.hit td { background: var(--hl); }
+td.mark { width: 16px; font-weight: 700; }
+.hidden { color: var(--muted); }
+.log { max-height: 380px; overflow-y: auto; font: 12px/1.5 ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 899px) { .stage { order: -1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inference lab</h1>
+  <p>You may ask only for statistics (COUNT, SUM, AVG) about ten hostel students. Name, gender and hall are public; scholarship (aid) and fine are secret. Can you still learn one student's fine? (The table from the notes, Unit 4.4.)</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Query">
+    <h2>Query</h2>
+    <label for="agg">Statistic</label>
+    <select id="agg">
+      <option>COUNT(*)</option><option>SUM(aid)</option><option selected>SUM(fine)</option><option>AVG(aid)</option><option>AVG(fine)</option>
+    </select>
+    <p class="hint" style="margin-bottom:6px">WHERE (combined left to right)</p>
+    <div id="clauses"></div>
+    <datalist id="vals"><option value="F"><option value="M"><option value="Annapurna"><option value="Everest"><option value="Kanchenjunga"></datalist>
+    <p class="hint">Text values are case-sensitive, as in SQL (F, M, Annapurna, Everest, Kanchenjunga). Numbers are whole rupees. &gt; and &lt; work only on aid and fine.</p>
+    <button class="primary" id="bRun" style="width:100%">Run query</button>
+    <hr>
+    <h2>Database controls</h2>
+    <div class="ctl"><label for="nIn">Query-set-size restriction n (0 to 5)</label><input type="number" id="nIn" min="0" max="5" value="0"></div>
+    <div class="ctl"><input type="checkbox" id="round"><label for="round">Rounding: SUM and AVG to the nearest 500</label></div>
+    <hr>
+    <h2>Load a query</h2>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <section class="panel stage" aria-label="Result">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <pre id="sql"></pre>
+    <div class="answer" id="ans"></div>
+    <div class="sub" id="sub"></div>
+    <div class="ctl"><input type="checkbox" id="reveal"><label for="reveal">Show the secret columns (the attacker cannot see these)</label></div>
+    <div class="tablewrap">
+      <table><thead><tr><th></th><th>name</th><th>gender</th><th>hall</th><th>aid</th><th>fine</th></tr></thead><tbody id="tbl"></tbody></table>
+    </div>
+    <p class="hint">✓ marks the rows in the query set (the records the WHERE selects).</p>
+  </section>
+
+  <section class="panel" aria-label="History">
+    <h2>Answers so far</h2>
+    <p class="hint">Subtract answers here to run a tracker by hand.</p>
+    <ol class="log" id="log"></ol>
+    <button id="bClear" style="width:100%;margin-top:10px">Reset everything</button>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+// PURE START (pure logic, also tested outside the browser)
+const ROWS = [
+  ['Asha', 'F', 'Annapurna', 5000, 0], ['Bikash', 'M', 'Everest', 0, 400],
+  ['Chandra', 'M', 'Annapurna', 3000, 0], ['Deepa', 'F', 'Everest', 4000, 100],
+  ['Eman', 'M', 'Everest', 0, 0], ['Gita', 'F', 'Annapurna', 0, 300],
+  ['Hari', 'M', 'Kanchenjunga', 2000, 0], ['Ishan', 'M', 'Everest', 5000, 0],
+  ['Januka', 'F', 'Kanchenjunga', 0, 200], ['Kiran', 'M', 'Annapurna', 1000, 0],
+];
+const COLS = ['name', 'gender', 'hall', 'aid', 'fine'];
+const NUMERIC = new Set(['aid', 'fine']);
+const N = ROWS.length;
+const ROUND_STEP = 500;
+
+// Python's round(): halves go to the even neighbour, so answers match the notes.
+function roundHalfEven(x) {
+  const f = Math.floor(x), d = x - f;
+  if (Math.abs(d - 0.5) < 1e-9) return f % 2 === 0 ? f : f + 1;
+  return d < 0.5 ? f : f + 1;
+}
+function conceal(x) { return ROUND_STEP * roundHalfEven(x / ROUND_STEP); }
+
+// spec = { agg, clauses: [{col, op, val}], joins: ['AND' | 'AND NOT' | 'OR' | 'OR NOT'], n, round }
+function validate(spec) {
+  const errs = [];
+  spec.clauses.forEach((c, i) => {
+    const v = String(c.val).trim();
+    if (!COLS.includes(c.col)) errs.push(`condition ${i + 1}: unknown column`);
+    else if (NUMERIC.has(c.col)) { if (!/^\d{1,7}$/.test(v)) errs.push(`condition ${i + 1}: ${c.col} needs a whole number`); }
+    else {
+      if (c.op === '>' || c.op === '<') errs.push(`condition ${i + 1}: ${c.op} works only on aid and fine`);
+      if (v === '') errs.push(`condition ${i + 1}: type a value`);
+    }
+  });
+  if (!Number.isInteger(spec.n) || spec.n < 0 || spec.n > Math.floor(N / 2)) errs.push(`n must be a whole number from 0 to ${Math.floor(N / 2)}`);
+  return errs;
+}
+function test1(row, c) {
+  const x = row[COLS.indexOf(c.col)], v = NUMERIC.has(c.col) ? +String(c.val).trim() : String(c.val).trim();
+  return c.op === '=' ? x === v : c.op === '≠' ? x !== v : c.op === '>' ? x > v : x < v;
+}
+function matches(row, spec) {
+  let r = test1(row, spec.clauses[0]);
+  for (let i = 1; i < spec.clauses.length; i++) {
+    const t = test1(row, spec.clauses[i]), j = spec.joins[i - 1];
+    r = j === 'AND' ? r && t : j === 'AND NOT' ? r && !t : j === 'OR' ? r || t : r || !t;
+  }
+  return r;
+}
+function sqlOf(spec) {
+  const lit = c => NUMERIC.has(c.col) ? String(+String(c.val).trim()) : `'${String(c.val).trim().replace(/'/g, "''")}'`;
+  const one = c => `${c.col} ${c.op === '≠' ? '<>' : c.op} ${lit(c)}`;
+  let w = one(spec.clauses[0]);
+  for (let i = 1; i < spec.clauses.length; i++) {
+    if (i > 1) w = `(${w})`;
+    w = `${w} ${spec.joins[i - 1]} ${one(spec.clauses[i])}`;
+  }
+  return `SELECT ${spec.agg} FROM students WHERE ${w}`;
+}
+function run(spec) {
+  const hits = ROWS.map(r => matches(r, spec));
+  const set = ROWS.filter((r, i) => hits[i]), k = set.length;
+  const res = { k, hits, sql: sqlOf(spec), refused: false, value: null, exact: null };
+  if (!(spec.n <= k && k <= N - spec.n)) { res.refused = true; return res; }
+  if (spec.agg === 'COUNT(*)') { res.value = res.exact = k; return res; }
+  const col = COLS.indexOf(spec.agg.slice(4, -1)), vals = set.map(r => r[col]);
+  if (!k) return res;                                    // SQL gives NULL for SUM/AVG of no rows
+  const sum = vals.reduce((a, b) => a + b, 0);
+  res.exact = spec.agg.startsWith('SUM') ? sum : sum / k;
+  res.value = spec.round ? conceal(res.exact) : res.exact;
+  return res;
+}
+// PURE END
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const fmt = v => v === null ? 'NULL' : Number.isInteger(v) ? String(v) : v.toFixed(2);
+const JOINS = ['—', 'AND', 'AND NOT', 'OR', 'OR NOT'];
+
+// build three clause rows; clauses 2 and 3 are switched on by their joiner
+for (let i = 0; i < 3; i++) {
+  if (i > 0) {
+    const js = el('select', 'join'); js.id = 'j' + i; js.setAttribute('aria-label', `Join condition ${i + 1}`);
+    for (const j of JOINS) js.append(new Option(j === '—' ? '— (no more conditions)' : j, j));
+    js.addEventListener('change', syncClauses);
+    $('clauses').append(js);
+  }
+  const row = el('div', 'clause'); row.id = 'row' + i;
+  const col = el('select'); col.id = 'c' + i; col.setAttribute('aria-label', `Column ${i + 1}`);
+  for (const c of COLS) col.append(new Option(c, c));
+  const op = el('select'); op.id = 'o' + i; op.setAttribute('aria-label', `Operator ${i + 1}`);
+  for (const o of ['=', '≠', '>', '<']) op.append(new Option(o, o));
+  const val = el('input'); val.type = 'text'; val.id = 'v' + i; val.setAttribute('aria-label', `Value ${i + 1}`); val.setAttribute('list', 'vals');
+  val.addEventListener('keydown', e => { if (e.key === 'Enter') runUI(); });
+  row.append(col, op, val); $('clauses').append(row);
+}
+function syncClauses() {
+  const on2 = $('j1').value !== '—';
+  $('row1').hidden = !on2; $('j2').hidden = !on2;
+  $('row2').hidden = !(on2 && $('j2').value !== '—');
+}
+
+function readSpec() {
+  const clauses = [{ col: $('c0').value, op: $('o0').value, val: $('v0').value }], joins = [];
+  for (let i = 1; i < 3; i++) {
+    if ($('j' + i).hidden || $('j' + i).value === '—') break;
+    joins.push($('j' + i).value);
+    clauses.push({ col: $('c' + i).value, op: $('o' + i).value, val: $('v' + i).value });
+  }
+  const nRaw = $('nIn').value.trim();
+  return { agg: $('agg').value, clauses, joins, n: /^\d+$/.test(nRaw) ? +nRaw : NaN, round: $('round').checked };
+}
+function setSpec(s) {
+  $('agg').value = s.agg;
+  for (let i = 0; i < 3; i++) {
+    const c = s.clauses[i] || { col: 'gender', op: '=', val: '' };
+    $('c' + i).value = c.col; $('o' + i).value = c.op; $('v' + i).value = c.val;
+    if (i > 0) $('j' + i).value = s.joins[i - 1] || '—';
+  }
+  syncClauses();
+}
+
+let last = null;
+function drawTable(hits) {
+  $('tbl').textContent = '';
+  const show = $('reveal').checked;
+  ROWS.forEach((r, i) => {
+    const tr = el('tr', hits && hits[i] ? 'hit' : '');
+    tr.append(el('td', 'mark', hits && hits[i] ? '✓' : ''));
+    r.forEach((v, j) => tr.append(el('td', (NUMERIC.has(COLS[j]) ? 'n' : '') + (NUMERIC.has(COLS[j]) && !show ? ' hidden' : ''),
+      NUMERIC.has(COLS[j]) && !show ? '•••' : String(v))));
+    $('tbl').append(tr);
+  });
+}
+function runUI() {
+  const spec = readSpec();
+  for (let i = 0; i < spec.clauses.length; i++) $('v' + i).setAttribute('aria-invalid', 'false');
+  $('nIn').setAttribute('aria-invalid', 'false');
+  const errs = validate(spec);
+  if (errs.length) {
+    last = null;
+    errs.forEach(e => { const m = e.match(/^condition (\d)/); if (m) $('v' + (m[1] - 1)).setAttribute('aria-invalid', 'true'); else $('nIn').setAttribute('aria-invalid', 'true'); });
+    $('msg').className = 'msg bad';
+    $('msg').textContent = 'Not run: ' + errs.join('; ') + '.';
+    $('sql').textContent = ''; $('ans').textContent = ''; $('sub').textContent = '';
+    drawTable(null); return null;
+  }
+  const r = run(spec); last = r;
+  $('sql').textContent = r.sql + ';';
+  const range = `allowed sizes ${spec.n} to ${N - spec.n}`;
+  let text;
+  if (r.refused) {
+    $('ans').textContent = 'refused';
+    $('sub').textContent = `query set size ${r.k}; ${range}`;
+    $('msg').className = 'msg ok';
+    $('msg').textContent = `The DBMS refused: the query set has ${r.k} record${r.k === 1 ? '' : 's'}, outside ${spec.n} to ${N - spec.n}. Can you get the same answer from two allowed queries?`;
+    text = `${spec.agg} WHERE …${r.sql.split('WHERE ')[1]} → refused (k=${r.k})`;
+  } else {
+    $('ans').textContent = fmt(r.value);
+    const rounded = spec.round && spec.agg !== 'COUNT(*)' && r.value !== null;
+    $('sub').textContent = `query set size ${r.k}; ${range}` + (rounded ? `; rounded to the nearest ${ROUND_STEP}` : '');
+    if (r.k === 1 && spec.agg !== 'COUNT(*)') {
+      $('msg').className = 'msg bad';
+      $('msg').textContent = `Leak: only one student is in the query set, so this "statistic" is that student's own value (a direct attack).`;
+    } else if (spec.agg === 'COUNT(*)' && r.k === 1) {
+      $('msg').className = 'msg warn';
+      $('msg').textContent = 'A count of 1 points at one student: if the condition includes a secret test (fine > 0), you have learned a secret (count attack).';
+    } else {
+      $('msg').className = 'msg';
+      $('msg').textContent = r.value === null ? 'No rows matched, so SQL returns NULL.' : `Answered. ${r.k} records were combined into one number.`;
+    }
+    text = `${spec.agg} WHERE ${r.sql.split('WHERE ')[1]} → ${fmt(r.value)} (k=${r.k}${rounded ? ', rounded' : ''})`;
+  }
+  $('log').prepend(el('li', '', `n=${spec.n}: ${text}`));
+  drawTable(r.hits);
+  return r;
+}
+
+const C = (col, op, val) => ({ col, op, val });
+const PRESETS = [
+  ['Direct attack', { agg: 'SUM(fine)', clauses: [C('gender', '=', 'F'), C('hall', '=', 'Kanchenjunga')], joins: ['AND'] }],
+  ['Count attack', { agg: 'COUNT(*)', clauses: [C('gender', '=', 'F'), C('hall', '=', 'Kanchenjunga'), C('fine', '>', '0')], joins: ['AND', 'AND'] }],
+  ['Tracker q(C1)', { agg: 'SUM(fine)', clauses: [C('gender', '=', 'F')], joins: [] }],
+  ['Tracker q(T)', { agg: 'SUM(fine)', clauses: [C('gender', '=', 'F'), C('hall', '=', 'Kanchenjunga')], joins: ['AND NOT'] }],
+  ['Mean: Everest', { agg: 'AVG(aid)', clauses: [C('hall', '=', 'Everest')], joins: [] }],
+  ['Mean: Everest men', { agg: 'AVG(aid)', clauses: [C('hall', '=', 'Everest'), C('gender', '=', 'M')], joins: ['AND'] }],
+];
+for (const [name, s] of PRESETS) {
+  const b = el('button', '', name);
+  b.onclick = () => { setSpec(s); runUI(); };
+  $('presets').append(b);
+}
+$('bRun').onclick = runUI;
+$('reveal').addEventListener('change', () => drawTable(last && last.hits));
+$('nIn').addEventListener('change', runUI);
+$('round').addEventListener('change', runUI);
+
+function resetAll() {
+  $('nIn').value = '0'; $('round').checked = false; $('reveal').checked = false;
+  $('log').textContent = '';
+  setSpec(PRESETS[0][1]);
+  last = null;
+  $('msg').className = 'msg';
+  $('msg').textContent = 'Build a query and press Run, or load one below. Try the direct attack first, then set n = 2.';
+  $('sql').textContent = ''; $('ans').textContent = ''; $('sub').textContent = '';
+  drawTable(null);
+}
+$('bClear').onclick = resetAll;
+resetAll();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
+  const q = (spec, n = 0, round = false) => { setSpec(spec); $('nIn').value = String(n); $('round').checked = round; const r = runUI(); return r.refused ? 'refused' : r.value; };
+  const P = name => PRESETS.find(p => p[0] === name)[1];
+  const F = C('gender', '=', 'F'), K = C('hall', '=', 'Kanchenjunga'), A = C('hall', '=', 'Annapurna');
+  resetAll();
+  eq(q(P('Direct attack')), 200, 'direct attack');
+  eq(last.k, 1, 'direct attack size');
+  eq(q(P('Count attack')), 1, 'count attack');
+  // the callout: n = 2, three queries, then rounding
+  eq(q(P('Direct attack'), 2), 'refused', 'direct attack with n=2');
+  eq([q(P('Tracker q(C1)'), 2), last.k], [600, 4], 'q(C1)');
+  eq([q(P('Tracker q(T)'), 2), last.k], [400, 3], 'q(T)');
+  eq(q(P('Tracker q(C1)'), 2, true) - q(P('Tracker q(T)'), 2, true), 0, 'tracker with rounding');
+  // mean attack (notes: 2250 x 4 - 1666.67 x 3 = 4000)
+  eq(q(P('Mean: Everest'), 2) * 4, 9000, 'mean Everest');
+  if ($('ans').textContent !== '2250') throw new Error('mean shown as ' + $('ans').textContent);
+  q(P('Mean: Everest men'), 2);
+  if ($('ans').textContent !== '1666.67') throw new Error('mean men shown as ' + $('ans').textContent);
+  // general tracker from the notes' try (n = 2)
+  const ct = q({ agg: 'SUM(fine)', clauses: [F, K, A], joins: ['AND', 'OR'] }, 2);
+  eq([ct, last.k], [500, 5], 'q(C OR T)');
+  if (!/^SELECT SUM\(fine\) FROM students WHERE \(gender = 'F' AND hall = 'Kanchenjunga'\) OR hall = 'Annapurna'$/.test(last.sql)) throw new Error('sql ' + last.sql);
+  const cnt = q({ agg: 'SUM(fine)', clauses: [F, K, A], joins: ['AND', 'OR NOT'] }, 2);
+  eq([cnt, last.k], [700, 6], 'q(C OR NOT T)');
+  eq(ct + cnt - q({ agg: 'SUM(fine)', clauses: [A], joins: [] }, 2) - q({ agg: 'SUM(fine)', clauses: [C('hall', '≠', 'Annapurna')], joins: [] }, 2), 200, 'general tracker');
+  // upper limit: N - n
+  eq(q({ agg: 'SUM(fine)', clauses: [C('name', '≠', 'Januka')], joins: [] }, 2), 'refused', 'N-1 records refused');
+  // half-even rounding as in Python
+  eq([conceal(1250), conceal(750), conceal(600)], [1000, 1000, 500], 'rounding');
+  // empty set gives NULL
+  eq(q({ agg: 'SUM(aid)', clauses: [C('hall', '=', 'everest')], joins: [] }), null, 'case-sensitive, empty set');
+  // bad input must not run, nor reuse old data
+  setSpec({ agg: 'SUM(fine)', clauses: [C('fine', '>', 'abc')], joins: [] }); if (runUI() !== null || last !== null) throw new Error('letters accepted for fine');
+  setSpec({ agg: 'SUM(fine)', clauses: [C('hall', '>', 'A')], joins: [] }); if (runUI() !== null) throw new Error('> accepted on text');
+  setSpec({ agg: 'SUM(fine)', clauses: [C('gender', '=', '  ')], joins: [] }); if (runUI() !== null) throw new Error('blank value accepted');
+  setSpec(P('Direct attack')); $('nIn').value = '6'; if (runUI() !== null) throw new Error('n = 6 accepted');
+  $('nIn').value = '-1'; if (runUI() !== null) throw new Error('n = -1 accepted');
+  $('nIn').value = ''; if (runUI() !== null) throw new Error('blank n accepted');
+  // markup in a value is shown as text
+  setSpec({ agg: 'COUNT(*)', clauses: [C('name', '=', "<b>x</b>'")], joins: [] }); $('nIn').value = '0'; runUI();
+  if (document.querySelector('#sql b') || !/'<b>x<\/b>'''/.test($('sql').textContent)) throw new Error('markup not escaped');
+  resetAll();
+};
+}
+</script>
+</body>
+</html>

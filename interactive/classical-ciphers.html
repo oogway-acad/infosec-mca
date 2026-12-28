@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caesar and Vigenère ciphers with letter frequencies</title>
+<meta name="description" content="Encrypt and decrypt your own text with the Caesar or Vigenère cipher, see the letter-by-letter arithmetic, compare the letter-frequency bars, and try every Caesar key at once.">
+<meta name="topic" content="2.1">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 320px minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
+input[type=text], input[type=number], textarea, select { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: 15px ui-monospace, monospace; }
+textarea { min-height: 90px; resize: vertical; }
+[aria-invalid=true] { border-color: var(--bad) !important; background: var(--bad-soft) !important; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.row button { flex: 1 1 110px; }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.msg { min-height: 44px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.out { font: 700 18px/1.5 ui-monospace, monospace; background: var(--code-bg); border-radius: 8px; padding: 8px 12px; min-height: 42px; word-break: break-all; }
+.steps { font: 13px/1.7 ui-monospace, monospace; background: var(--code-bg); border-radius: 8px; padding: 8px 12px; white-space: pre-wrap; margin: 0; }
+.steps:empty { display: none; }
+h3 { font-size: 14px; margin: 14px 0 6px; }
+.freq { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px 3px; align-items: end; }
+.bar { display: flex; flex-direction: column; align-items: center; font: 11px ui-monospace, monospace; }
+.bar .col { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; }
+.bar.top .col { background: var(--bad); }
+.bar.top .l { font-weight: 700; text-decoration: underline; }
+.bar .n { color: var(--muted); }
+.bars { height: 90px; display: flex; align-items: flex-end; width: 100%; }
+table { border-collapse: collapse; width: 100%; font: 13px ui-monospace, monospace; }
+td, th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: system-ui, sans-serif; color: var(--muted); }
+.brute { max-height: 260px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Caesar and Vigenère ciphers</h1>
+  <p>Letters are numbered A = 0 to Z = 25 and added mod 26, as in the notes (topic 2.1). Spaces and other characters pass through unchanged and do not use up a key letter.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Input">
+    <h2>Input</h2>
+    <label for="kind">Cipher</label>
+    <select id="kind"><option value="caesar">Caesar (one shift)</option><option value="vig">Vigenère (keyword)</option></select>
+    <div id="shiftBox"><label for="shift">Shift k (0 to 25)</label><input type="number" id="shift" min="0" max="25"></div>
+    <div id="keyBox" hidden><label for="key">Keyword (letters A to Z)</label><input type="text" id="key" autocomplete="off" spellcheck="false"></div>
+    <label for="text">Text</label>
+    <textarea id="text" spellcheck="false"></textarea>
+    <p class="hint">Lower-case letters are turned into capitals.</p>
+    <div class="row">
+      <button id="bEnc" class="primary">Encrypt</button>
+      <button id="bDec">Decrypt</button>
+    </div>
+    <div class="row">
+      <button id="bBrute">Try all 26 Caesar keys</button>
+      <button id="bReset">Reset</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Result">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <h2>Output</h2>
+    <div class="out" id="out" aria-label="Output text"></div>
+    <h3>Letter by letter (first 12 letters)</h3>
+    <pre class="steps" id="steps"></pre>
+    <h3>Letter frequencies of the output (most common underlined)</h3>
+    <div class="freq" id="freq" aria-label="Letter counts"></div>
+    <h3 id="bruteH" hidden>All Caesar keys applied as decryption</h3>
+    <div class="brute"><table id="brute" hidden><thead><tr><th>k</th><th>Decryption</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const $ = id => document.getElementById(id);
+let last = null; // { out, counts } after a successful run
+
+function crypt(text, keyNums, sign) {
+  let j = 0, out = '';
+  const steps = [];
+  for (const ch of text) {
+    const p = ABC.indexOf(ch);
+    if (p < 0) { out += ch; continue; }
+    const k = keyNums[j % keyNums.length], raw = p + sign * k, c = ((raw % 26) + 26) % 26;
+    if (steps.length < 12) {
+      const kl = keyNums.length > 1 || $('kind').value === 'vig' ? `${ABC[k]} (${k})` : `${k}`;
+      steps.push(`${ch} (${p}) ${sign > 0 ? '+' : '−'} ${kl} = ${raw}${raw !== c ? ` ${raw > c ? '− 26' : '+ 26'} = ${c}` : ''} (${ABC[c]})`);
+    }
+    out += ABC[c]; j++;
+  }
+  return { out, steps };
+}
+
+function readKey() {
+  if ($('kind').value === 'caesar') {
+    const raw = $('shift').value.trim(), ok = /^\d{1,2}$/.test(raw) && +raw <= 25;
+    $('shift').setAttribute('aria-invalid', String(!ok));
+    return ok ? { nums: [+raw] } : { err: 'The shift must be a whole number from 0 to 25.' };
+  }
+  const raw = $('key').value.trim().toUpperCase(), ok = /^[A-Z]{1,40}$/.test(raw);
+  $('key').setAttribute('aria-invalid', String(!ok));
+  return ok ? { nums: [...raw].map(c => ABC.indexOf(c)) } : { err: 'The keyword must be 1 to 40 letters A to Z, with no spaces, digits or symbols.' };
+}
+
+function clearOut() {
+  $('out').textContent = ''; $('steps').textContent = ''; $('freq').textContent = '';
+  $('brute').hidden = true; $('bruteH').hidden = true; $('brute').tBodies[0].textContent = '';
+}
+function setMsg(t, kind = '') { $('msg').className = 'msg ' + kind; $('msg').textContent = t; }
+
+function drawFreq(text) {
+  const counts = Object.fromEntries([...ABC].map(c => [c, 0]));
+  for (const ch of text) if (ch in counts) counts[ch]++;
+  const max = Math.max(1, ...Object.values(counts));
+  const topN = Math.max(...Object.values(counts));
+  for (const c of ABC) {
+    const b = document.createElement('div'); b.className = 'bar' + (topN > 0 && counts[c] === topN ? ' top' : '');
+    const wrap = document.createElement('div'); wrap.className = 'bars';
+    const col = document.createElement('div'); col.className = 'col'; col.style.height = (100 * counts[c] / max) + '%';
+    wrap.append(col);
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = counts[c];
+    const l = document.createElement('span'); l.className = 'l'; l.textContent = c;
+    b.title = `${c}: ${counts[c]}`; b.append(wrap, n, l); $('freq').append(b);
+  }
+  return counts;
+}
+
+function go(sign) {
+  clearOut(); last = null;
+  const key = readKey();
+  if (key.err) return setMsg(key.err, 'bad');
+  const text = $('text').value.toUpperCase();
+  $('text').setAttribute('aria-invalid', String(!/[A-Z]/.test(text)));
+  if (!/[A-Z]/.test(text)) return setMsg('Type some text with at least one letter.', 'bad');
+  if (text.length > 2000) return setMsg('Please use at most 2000 characters.', 'bad');
+  const r = crypt(text, key.nums, sign);
+  $('out').textContent = r.out;
+  $('steps').textContent = r.steps.join('\n');
+  const counts = drawFreq(r.out);
+  const topN = Math.max(...Object.values(counts)), tops = [...ABC].filter(c => counts[c] === topN);
+  last = { out: r.out, counts };
+  setMsg(`${sign > 0 ? 'Encrypted' : 'Decrypted'}. Most common output letter: ${tops.join(', ')} (${topN} times).`, 'ok');
+}
+
+function brute() {
+  clearOut(); last = null;
+  const text = $('text').value.toUpperCase();
+  if (!/[A-Z]/.test(text)) return setMsg('Type some ciphertext first.', 'bad');
+  if (text.length > 2000) return setMsg('Please use at most 2000 characters.', 'bad');
+  const body = $('brute').tBodies[0];
+  for (let k = 0; k < 26; k++) {
+    const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+    a.textContent = k; b.textContent = crypt(text, [k], -1).out; tr.append(a, b); body.append(tr);
+  }
+  $('brute').hidden = false; $('bruteH').hidden = false;
+  drawFreq(text);
+  setMsg('Each row decrypts the text with one shift. Look for the row that reads as language. Bars show the input.', 'ok');
+}
+
+function showKind() { const v = $('kind').value === 'vig'; $('keyBox').hidden = !v; $('shiftBox').hidden = v; }
+function reset() {
+  $('kind').value = 'caesar'; showKind(); $('shift').value = 3; $('key').value = 'LEMON';
+  $('text').value = 'ATTACK AT DAWN'; clearOut(); last = null;
+  for (const id of ['shift', 'key', 'text']) $(id).setAttribute('aria-invalid', 'false');
+  setMsg('Predict the first word, then press Encrypt.');
+}
+$('kind').onchange = () => { showKind(); clearOut(); last = null; setMsg('Cipher changed. Press Encrypt or Decrypt.'); };
+$('bEnc').onclick = () => go(1); $('bDec').onclick = () => go(-1);
+$('bBrute').onclick = brute; $('bReset').onclick = reset;
+reset();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const run = (kind, key, text, sign) => {
+    $('kind').value = kind; showKind();
+    if (kind === 'caesar') $('shift').value = key; else $('key').value = key;
+    $('text').value = text; go(sign); return last && last.out;
+  };
+  const want = (got, exp, what) => { if (got !== exp) throw new Error(`${what}: got ${got}, want ${exp}`); };
+  want(run('caesar', 3, 'ATTACK AT DAWN', 1), 'DWWDFN DW GDZQ', 'Caesar example');
+  want(run('caesar', 3, 'DWWDFN DW GDZQ', -1), 'ATTACK AT DAWN', 'Caesar decrypt');
+  want(run('caesar', 3, 'help', 1), 'KHOS', 'Q2');
+  want(run('vig', 'LEMON', 'ATTACKATDAWN', 1), 'LXFOPVEFRNHR', 'Vigenère example');
+  if (!$('steps').textContent.includes('T (19) + M (12) = 31 − 26 = 5 (F)')) throw new Error('steps differ from the notes');
+  want(run('vig', 'lemon', 'LXFOPVEFRNHR', -1), 'ATTACKATDAWN', 'Vigenère decrypt');
+  want(run('vig', 'KEY', 'SECURITY', 1), 'CIAEVGDC', 'try answer');
+  want(run('vig', 'XMCKL', 'HELLO', 1), 'EQNVZ', 'one-time pad');
+  want(run('vig', 'TQURI', 'EQNVZ', -1), 'LATER', 'other pad key');
+  const freqText = 'ZVOKCO COXN DRO OHKW ZKZOB DY DRO ZBSXMSZKV LOPYBO DRO WOODSXQ YX PBSNKI';
+  want(run('caesar', 10, freqText, -1), 'PLEASE SEND THE EXAM PAPER TO THE PRINCIPAL BEFORE THE MEETING ON FRIDAY', 'frequency example');
+  want(String(last.counts.E), '12', 'E count');
+  // random round trips
+  for (let t = 0; t < 200; t++) {
+    const s = Array.from({ length: 30 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ ,.'[Math.floor(Math.random() * 29)]).join('');
+    const k = Array.from({ length: 1 + t % 7 }, () => ABC[Math.floor(Math.random() * 26)]).join('');
+    const c = run('vig', k, s, 1); if (run('vig', k, c, -1) !== s) throw new Error('Vigenère round trip');
+  }
+  $('kind').value = 'caesar'; showKind(); $('text').value = freqText; brute();
+  want($('brute').tBodies[0].rows[10].cells[1].textContent.slice(0, 6), 'PLEASE', 'brute force row 10');
+  if (run('caesar', 26, 'ABC', 1) !== null || !/0 to 25/.test($('msg').textContent)) throw new Error('shift 26 accepted');
+  if ($('out').textContent) throw new Error('stale output after error');
+  if (run('caesar', '', 'ABC', 1) !== null) throw new Error('blank shift accepted');
+  if (run('vig', '', 'ABC', 1) !== null) throw new Error('empty key accepted');
+  if (run('vig', 'LE1', 'ABC', 1) !== null) throw new Error('digit in key accepted');
+  if (run('vig', 'KEY', '123 !', 1) !== null) throw new Error('text without letters accepted');
+  run('caesar', 1, '<b>A</b>', 1); if ($('out').querySelector('b')) throw new Error('markup inserted');
+  reset();
+};
+}
+</script>
+</body>
+</html>

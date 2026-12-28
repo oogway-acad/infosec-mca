@@ -1,0 +1,51 @@
+{
+  "unit": 2,
+  "verdict": "PASS",
+  "score": 9.0,
+  "criteria": {
+    "accuracy": 9,
+    "coverage": 9,
+    "clarity": 9,
+    "active_learning": 9,
+    "examples_visuals": 9,
+    "exam_readiness": 9
+  },
+  "verify_script": "exit 0. check_unit.py: 0 errors, 0 warnings, 135% of word budget, 11 [verify] markers, 3 interactive pages ok. Planted 33 wrong values one at a time in a copy of the notes (real files unchanged, compared with cmp afterwards). 25 were caught, including all three r2 gaps (S1 row 2 entries swapped, 'So $A = 9$', 'five squarings'), O count 11, S[6] = 12, 5^15 mod 23 = 17, 16^2 mod 23 = 4, CIAEVGDD, the CAT ciphertext, Q10 c = 15, the Feistel try R2, 3.2 years, S-box(53) = ee, a ShiftRows state byte, 31 x 25 mod 33 = 17, 16 = 11 + 6, 8! = 40330, a 12-byte GCM tag, 17 mod 5 = 3, 1011 xor 0110 = 1111, 02 . 63 = c7, the S1 lookup, a decrypt-table row and 343 = 6 x 55 + 12. Not caught: single column readings ('Z gives WIRER', 'column T reads EETLYR'), gcd results other than 1 (gcd(12, 18) = 3, gcd(5, 40) = 10), 'Both give 12' in the signature example, and stated facts (2^58 for meet in the middle, 'two or three bits' rotation, '10, 12 or 16 rounds', 'about 168 bits' strength), which are facts and not computed. Independently rechecked by hand or in a separate Python session: frequency counts (O 12, next 5), 26! and log2 = 88.4, brute-force times (2.28 years, 1.08e19 years, ratio 7.8e8 = 'nearly a billion'), 617 digits, ZEBRAS and CAT columns, Vigenere LEMON and SECURITY/KEY, one-time-pad HELLO/XMCKL/EQNVZ and TQURI -> LATER, HI xor bytes, Feistel example, decrypt table and try (0100 1001), DES S1 rows 0-3 against FIPS 46-3 and the 011011 lookup, GF products (02 . db = ad, 03 . 53 = f5) and the MixColumns try (4d), RSA example square-and-multiply trace and Python trace (14, 49, 14, 9), RSA try (d = 29, c = 82), Q7 (9), Q10 (d = 3, c = 14, back to 5), DH example (8, 19, 2) and Q11 (8, 5, 4), signature 13^27 mod 55 = 7. interactive.py check: 3 pages ok; screenshots look right (Feistel code panel now wraps). Drove every page in headless Chrome against an independent JS/BigInt reference: classical-ciphers 300 random Caesar/Vigenere cases (mixed case, punctuation, both directions), 0 real mismatches (4 letter-free inputs correctly refused); feistel-toy 300 random cases (1-8 keys) in three ways (Run all, edit mid-run then Run all, Start plus repeated Next round), each followed by Decrypt output and Run all, 0 mismatches; rsa-toy 300 random RSA cases (100 valid matched n, phi, d, c and decryption; 200 correctly refused) and 300 Diffie-Hellman cases, 0 mismatches; no script errors. Callout tasks: Caesar DWWDFN DW GDZQ, Vigenere LXFOPVEFRNHR, RSA c = 14 and d = 27, e = 5 refused with gcd(5, 40) = 5, DH key 2, Feistel example 1110 1101 and K2 = 0111 giving 0001 1110 and decrypting back to 1001 0110. Earlier issues: r1 all eight still fixed. r2: the critical feistel-toy stale-run bug is fixed (Run all always restarts from the boxes; typing clears the run and disables Next round; on a fresh page the try input now gives 0100 1001, even when the boxes are set without an input event); S1 rows, A = 8 and the squaring counts are now checked; the stream/block table row is fixed and has the sentence about MACs and GCM; known/chosen plaintext is defined before use; ECB has a comment in the DES code; FIPS and NIST are expanded; the doubled 3DES sentence is gone; the patent fact is now in the 2.3 misconception box.",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "2.6, paragraph before 'RSA' ('factoring the product back into the primes is, as far as anyone knows, infeasible for numbers of 600 or more decimal digits')",
+      "problem": "The number 600 reads like a threshold, so a student may think a 300-digit (1024-bit) modulus can be factored today. No number of that size has been publicly factored; 600 is only the size of today's recommended keys (2048 bits, about 617 digits).",
+      "fix": "Write 'infeasible for numbers hundreds of digits long, such as the 617-digit numbers used in real RSA keys'."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, 2.7 check Q3 ('They cannot get a CA to sign a certificate for the bank's name'); Q15 model answer ('private keys are kept on protected machines or tokens')",
+      "problem": "Two facts are used that the body does not teach. The body never says that a CA checks the applicant's identity before it signs, and that check is why the attacker cannot get a certificate. 'Tokens' (hardware key holders) are never mentioned in the body. The style rule says model answers use only facts taught in the body.",
+      "fix": "In 2.7 'Certificates and PKI', after the definition, add: 'Before signing, the CA checks that the applicant really owns the name, for example that it controls the bank's domain.' In Q15 write 'kept on protected machines' or add one body sentence: 'Private keys are often kept on a smart card or USB token that never releases them.'"
+    },
+    {
+      "severity": "minor",
+      "location": "2.5 SubBytes step ('the inverse in the field GF($2^8$)') and 'Arithmetic on bytes' first sentence; 2.4 'Why DES was retired' ('Differential cryptanalysis and linear cryptanalysis')",
+      "problem": "'Field' and GF($2^8$) are never explained; the three rules that follow come after SubBytes has already used the term. Differential and linear cryptanalysis are named with numbers but never described. For second-language readers these are undefined terms.",
+      "fix": "At first use in SubBytes add: 'GF($2^8$) is the set of 256 byte values with special rules for adding and multiplying them (explained below under Arithmetic on bytes).' After the cryptanalysis names add: '(attacks that study how differences between plaintexts, or simple XOR relations between bits, pass through the rounds)'."
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-02.verify.py",
+      "problem": "Some written results can be changed without verify failing: single column readings in the ZEBRAS example step 4 ('Z gives WIREE') and in the CAT try answer ('column T reads EETLRY'); gcd results other than 1 ('gcd(12, 18) = 6', 'gcd(5, 40) = 5'); and 'Both give 13' in the signature example. Each was tested by planting a wrong value in a copy.",
+      "fix": "Add: for each '(column|) ([A-Z]) (gives|reads) ([A-Z]+)' check the letters against the column of the key's grid; check every 'gcd\\((\\d+), (\\d+)\\) = (\\d+)' with math.gcd; read 'Both give (\\d+)' and assert it equals pow(7, 3, 55)."
+    },
+    {
+      "severity": "minor",
+      "location": "2.4 interactive callout for feistel-toy.html ('Then press Decrypt with the ciphertext')",
+      "problem": "The page has a 'Decrypt' radio button and a 'Decrypt output' button. The callout does not say which one, and pressing the Decrypt radio alone restarts with the plaintext still in the box.",
+      "fix": "Write 'Then press Decrypt output and Run all, and watch the same steps run with the keys reversed.'"
+    }
+  ],
+  "strengths": [
+    "Every number and security fact checked is correct: FIPS-197 round 1, DES test vector and S1, RFC 4231 HMAC, Deep Crack, meet in the middle 2^57, 3DES status, MD5/SHA-1 collision dates, Pfleeger's Shannon characteristics, stream/block trade-offs and signature properties.",
+    "All r1 and r2 issues are properly fixed, including the critical Feistel stale-run bug; the three pages matched an independent reference on 1,500 random cases with no mismatch.",
+    "Model answers are complete, use the body's own examples, and the marking points add up to the stated marks."
+  ]
+}

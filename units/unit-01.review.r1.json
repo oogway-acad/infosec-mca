@@ -1,0 +1,85 @@
+{
+  "unit": 1,
+  "verdict": "FAIL",
+  "score": 7.5,
+  "criteria": {"accuracy": 7, "coverage": 8, "clarity": 7, "active_learning": 8, "examples_visuals": 9, "exam_readiness": 7},
+  "verify_script": "exit 0. Independently recomputed the 1.3 example (all six controls: 60/60/26/50/30, min 26 phishing), the 1.3 try (phishing 4+6=10, min 10) and both SHA-256 prefixes (87918190a6d59f63, 56031be30cde2b06): all correct. Planted errors in a copy: changing 26->28, 10->11 or a hash digit makes verify fail, but changing a starting effort ('guess a staff password, 2'->5, 'phish a staff member, 4'->5), a control bonus ('HTTPS adds 57'->47), 'Wi-Fi rises to 60'->61, 'the minimum is now 4'->3 or 'the minimum of 2, 3, 4, 6 and 8 is 2'->3 all still exit 0. interactive.py check 1: ok; desktop and phone screenshots clean; page model and data match the notes and the callout's two predictions (password 2 h, then phishing 4 h) are what the page shows.",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "1.3 Check yourself Q3 and Answers 1.3 item 3",
+      "problem": "The question says the bank's firewall, antivirus and encryption all protect the network, and the answer says the bank is ignoring 'overlapping controls'. But three controls on the same asset IS overlapping control (defense in depth), as the body itself defines it. The real gap is coverage of other entry points (principle of easiest penetration), which is not one of the four conditions. A student who trusts this answer learns the wrong meaning of 'overlapping controls'.",
+      "fix": "Either rewrite the question so a condition clearly fails (e.g. 'The bank installed its controls in 2015 and has not checked them since. Which condition is it ignoring?' -> periodic review), or keep the scenario and change the answer to: 'It does have overlapping controls on the network, but by the principle of easiest penetration the attacker will move to people, physical access or backups, which no control covers.' and ask 'Which principle does the bank forget?'"
+    },
+    {
+      "severity": "major",
+      "location": "units/unit-01.verify.py (whole script)",
+      "problem": "The starting efforts and control bonuses are hard-coded in the script, not read from the notes, and several printed numbers are never checked. Planting wrong values in a copy of the notes for 'guess a staff password, 2', 'phish a staff member, 4', 'HTTPS adds 57', 'Wi-Fi rises to 60', 'the minimum is now 4' and 'the minimum of 2, 3, 4, 6 and 8 is 2' each left verify at exit 0.",
+      "fix": "Parse the base efforts and the bonuses from the two example paragraphs with regexes (or assert the exact sentences 'guess a staff password, 2; sniff the hostel Wi-Fi, 3; phish a staff member, 4; exploit the unpatched web server, 6; walk into the server room, 8' and 'HTTPS adds 57 to Wi-Fi; strong passwords add 38 ... lock and CCTV add 22 to server room' are in md), and assert the step-1/step-2 sentences 'Wi-Fi rises to 60, but the minimum is still 2', 'Password rises to 40; the minimum is now 4' and 'the minimum of 2, 3, 4, 6 and 8 is 2' against computed values."
+    },
+    {
+      "severity": "major",
+      "location": "1.4 'Integrity in practice', sentence after the code output; Answers 1.4 item 3; Q7 model answer",
+      "problem": "'A stored fingerprint reveals any later change' is only true if the attacker cannot also change the stored fingerprint. An attacker who can edit the marks table can usually recompute and store a new SHA-256 too, because a plain hash has no key. Students will carry the misconception that a hash alone guarantees integrity (Q7 repeats 'hash-based fingerprints help detect such changes' for malware changing a transfer).",
+      "fix": "Add one sentence: 'This works only if the fingerprint is kept where the attacker cannot change it (for example printed, or on another server); otherwise the attacker simply recomputes it. Unit 2 shows keyed hashes and digital signatures that solve this.' Echo the condition in Answers 1.4 item 3."
+    },
+    {
+      "severity": "major",
+      "location": "1.2, 1.3, 1.5, 1.6 body and practice (style_notes: every technical term defined before use)",
+      "problem": "Several technical terms are used but never defined in this unit or listed as prior knowledge: 'two-factor login' / 'second login factor' (central to the 1.2 and 1.3 examples), 'botnet' (1.5 try Q2), 'worm' (WannaCry), 'backdoor' (xz utils), 'signed update' / 'digitally signed' (SolarWinds, Answers 1.5), 'IDS' / 'intrusion detection system' (1.6 table, Q11 answer), 'spoofing' and 'segmentation' (1.6 table), 'VPN' (Colonial Pipeline) and 'port 3389' (1.6 example). Second-language readers will stall on these.",
+      "fix": "Define two-factor login in the 1.3 table or the Colonial example ('a second proof such as a one-time code on your phone, in addition to the password'). Add short parenthetical glosses at first use: botnet (many infected computers controlled by one attacker), worm (malware that spreads by itself across a network), backdoor (a hidden way in that skips normal login), digitally signed (marked by the supplier so the computer trusts it; Unit 2), IDS (a system that watches traffic or logs for signs of attack; Unit 5), spoofing (faking the sender's address), segmentation (splitting a network into separate parts). Write 'port 3389 (Windows Remote Desktop)'. Add VPN to 'Before you start' under Computer networks."
+    },
+    {
+      "severity": "major",
+      "location": "1.3 paragraph 'Pfleeger adds four conditions...' vs Q11 marking points and model answer",
+      "problem": "The four conditions for effective controls get one sentence in the body, yet Q11 gives them 3 of 10 marks and the model answer explains each with reasons not taught in the body (users who understand will not work around a control; controls must be efficient, easy and appropriate; threats and people change so controls must be rechecked). This breaks the style note that model answers use only facts taught in the body, and leaves the student unable to write the 3-mark part from the notes.",
+      "fix": "Turn the sentence into a four-row table in 1.3 (Condition | Meaning | Example in the college) carrying the same reasons the Q11 answer uses, e.g. awareness: staff who know why lockout exists do not share passwords; likelihood of use: Pfleeger's principle of effectiveness, 'controls must be used, and used properly; they must be efficient, easy to use and appropriate'; overlapping: 2FA plus strong passwords both protect the password path; periodic review: new attacks appear, so check controls each term."
+    },
+    {
+      "severity": "minor",
+      "location": "Q8, Q9, Q12 model answers",
+      "problem": "Model answers rely on controls not taught in the body: 'separating duties' (Q8), 'audit logs' (Q9d), 'blocking executable attachments at the mail server', 'antivirus and alerts for mass file changes' (Q12).",
+      "fix": "Either add these as examples in the 1.3 control table (e.g. Software row: 'blocking .exe attachments; antivirus'; Policies row: 'separation of duties: no one approves their own change') or replace them in the answers with controls already listed in the body."
+    },
+    {
+      "severity": "minor",
+      "location": "1.4, sentence 'One digit differs, yet the fingerprints share nothing'",
+      "problem": "Literally false: the two printed prefixes share a 'd' at position 11 (…a6d5… vs …0cde…). Students who check will be confused.",
+      "fix": "Write 'yet the fingerprints look completely different'."
+    },
+    {
+      "severity": "minor",
+      "location": "1.1 definition of asset vs 1.4 sentence 'Pfleeger counts hardware, software and data as assets; Whitman and Mattord add people, procedures and networks'",
+      "problem": "1.1 already lists people and procedures as assets, so 1.4 seems to contradict it; authentication and non-repudiation are defined in the 1.4 definition but never used again or examined.",
+      "fix": "In 1.1 say 'hardware, software and data (Pfleeger's main three), and the people, procedures and networks around them (1.4)'. Either add one practice question on authentication / non-repudiation or drop them from the 1.4 definition."
+    },
+    {
+      "severity": "minor",
+      "location": "1.6 example step 3 'HTTPS on the college website'",
+      "problem": "Step 1 says a network control is 'network security (and therefore also information security)'; step 3 omits that, which can suggest HTTPS is network-only, contradicting Figure 1.7.",
+      "fix": "Add '(and therefore also information security)' to step 3, or state once before the list that every network-security control is also information security."
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/weakest-link.html",
+      "problem": "Code comment says 'the model: same as easiest() in the notes', but the notes have no easiest() function. The 'Detect' outcome says 'login alerts flag the break-in within hours' even when the attacker's path is phishing or the server room, where login alerts may not fire. The notes' example says 'All six controls' while the page has eight (alerts and backup add no effort), which is not explained in the notes.",
+      "fix": "Change the comment to 'same model as the 1.3 example in the notes'. Reword detect to 'Detect: alerts and logs give staff a chance to notice the break-in.' In the callout add: 'The page also has two controls (alerts, backup) that add no hours: they act after the attack.'"
+    },
+    {
+      "severity": "minor",
+      "location": "1.2 Colonial Pipeline example step 4 'Kind and lever'; 1.2 hook 'Misjudge the attacker and you build the wrong defenses'",
+      "problem": "Idioms ('lever', imperative-conditional construction, 'Criminals have followed the value') are hard for second-language readers.",
+      "fix": "'Kind of criminal and what the defender can change'; 'If you misjudge the attacker, you build the wrong defenses.'; 'Criminals go where the value is.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Q11 tag '[10 marks · Evaluate]'",
+      "problem": "Nine of ten marks are for explaining lists; only 1 mark is evaluation, so the Bloom tag overstates the level.",
+      "fix": "Tag it Understand, or add a demand such as 'Evaluate which condition the results-portal example shows most clearly' and raise the evaluation mark to 2-3."
+    }
+  ],
+  "strengths": [
+    "Pfleeger definitions (vulnerability/threat/control, C-I-A, easiest penetration, MOM, five methods of defense, five kinds of control, four threat classes, adequate protection) are accurate; incident facts checked: WannaCry May 2017 used a flaw patched in March 2017; SolarWinds Orion 2020 signed update; Colonial Pipeline May 2021, DarkSide, legacy VPN account without MFA per Senate testimony; xz utils 2024 caught via slow SSH logins; NIC Asia 2017 correctly carries [verify].",
+    "The results-portal effort model ties 1.1, 1.3, the try, Q11 and the interactive page together with consistent numbers."
+  ]
+}

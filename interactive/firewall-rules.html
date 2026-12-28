@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firewall rule table: first match wins</title>
+<meta name="description" content="Send a packet through a firewall rule table and step down it one rule at a time to see which field fails and which rule decides. Edit, reorder or delete rules to see shadowing and the default deny.">
+<meta name="topic" content="5.3">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 330px minmax(0, 1fr) 300px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+input[type=text], select, textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; }
+textarea { font: 13px/1.6 ui-monospace, monospace; resize: vertical; white-space: pre; overflow-x: auto; }
+[aria-invalid=true] { border-color: var(--bad) !important; background: var(--bad-soft) !important; }
+.row { display: flex; gap: 8px; margin-bottom: 10px; }
+.row > * { flex: 1; min-width: 0; }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: normal; }
+td.m { font-family: ui-monospace, monospace; }
+tr.cur td { background: var(--hl); }
+tr.hit td { background: var(--ok-soft); }
+tr.hit.deny td { background: var(--bad-soft); }
+tr.skip td { color: var(--muted); }
+.f-no { text-decoration: line-through; color: var(--bad); font-weight: 700; }
+.f-yes { color: var(--ok); }
+.status { font-weight: 700; }
+.tablewrap { overflow-x: auto; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin: 0; white-space: pre-wrap;
+  font: 13px/1.6 ui-monospace, monospace; }
+.log { max-height: 200px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 899px) { .stage { order: -1; } }
+@media (max-width: 480px) { table { font-size: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Firewall rule table: first match wins</h1>
+  <p>The firewall compares a packet with rule 1, then rule 2, and so on. The first rule whose fields all match decides. If no rule matches, the default policy (deny) applies. Rules and packets are those of topic 5.3 in the notes.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Rule table">
+    <h2>Rule table (top = rule 1)</h2>
+    <label for="rules">One rule per line: action protocol source destination port</label>
+    <textarea id="rules" rows="8" spellcheck="false" autocomplete="off"></textarea>
+    <p class="hint">action: allow or deny. protocol: tcp, udp or any. source and destination: any, an address (192.168.10.10) or a network (10.0.0.0/24). port: any or 1 to 65535. Blank lines and lines starting with # are ignored.</p>
+    <div class="row">
+      <button id="bDraft">First draft</button>
+      <button id="bFixed">Fixed table</button>
+    </div>
+  </section>
+
+  <section class="panel stage" aria-label="Evaluation">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Rule</th><th>Action</th><th>Proto</th><th>Source</th><th>Destination</th><th>Port</th><th>Result</th></tr></thead>
+        <tbody id="tbl"></tbody>
+      </table>
+    </div>
+    <p class="hint">Struck-out red field = the field that does not match. Yellow = the rule being checked now.</p>
+  </section>
+
+  <section class="panel" aria-label="Packet">
+    <h2>Packet</h2>
+    <label for="preset">Load a packet from the notes</label>
+    <select id="preset"></select>
+    <div class="row" style="margin-top:10px">
+      <div><label for="pProto">Protocol</label>
+        <select id="pProto"><option>tcp</option><option>udp</option></select></div>
+      <div><label for="pPort">Dest. port</label>
+        <input id="pPort" type="text" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <label for="pSrc">Source address</label>
+    <input id="pSrc" type="text" autocomplete="off" style="margin-bottom:10px">
+    <label for="pDst">Destination address</label>
+    <input id="pDst" type="text" autocomplete="off" style="margin-bottom:10px">
+    <div class="row">
+      <button id="bStep" class="primary">Step</button>
+      <button id="bRun">Run</button>
+    </div>
+    <button id="bReset" style="width:100%">Reset</button>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+// ---- pure logic (no DOM) ----
+const DRAFT = [
+  'allow tcp any 192.168.10.10 443',
+  'allow tcp any 192.168.10.10 80',
+  'deny any 203.0.113.0/24 any any',
+  'allow tcp any 192.168.10.25 25',
+  'allow tcp 10.0.0.0/24 any 22',
+  'deny any any any any',
+];
+const FIXED = [DRAFT[2], DRAFT[0], DRAFT[1], DRAFT[3], DRAFT[4], DRAFT[5]];
+const PACKETS = {
+  A: ['tcp', '198.51.100.7', '192.168.10.10', 443],
+  B: ['tcp', '203.0.113.9', '192.168.10.10', 443],
+  C: ['tcp', '203.0.113.9', '192.168.10.25', 25],
+  D: ['tcp', '10.0.0.15', '192.168.10.25', 22],
+  E: ['udp', '198.51.100.7', '192.168.10.10', 53],
+  F: ['tcp', '10.0.0.15', '192.168.10.10', 23],
+  G: ['tcp', '203.0.113.50', '192.168.10.25', 25],
+  H: ['tcp', '172.16.5.5', '192.168.10.25', 25],
+};
+
+// dotted quad -> unsigned 32-bit number, or null
+function ipToInt(s) {
+  const m = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(s);
+  if (!m) return null;
+  const parts = m.slice(1).map(Number);
+  if (parts.some(p => p > 255)) return null;
+  return ((parts[0] << 24) >>> 0) + (parts[1] << 16) + (parts[2] << 8) + parts[3];
+}
+// "any", "a.b.c.d" or "a.b.c.d/n" -> {any} or {net, mask}; error text if invalid
+function parseNet(s) {
+  if (s === 'any') return { any: true };
+  const [addr, pre, extra] = s.split('/');
+  const ip = ipToInt(addr);
+  if (ip === null || extra !== undefined) return { error: `"${s}" is not an address or network` };
+  let bits = 32;
+  if (pre !== undefined) {
+    if (!/^\d{1,2}$/.test(pre) || +pre > 32) return { error: `"${s}": prefix must be 0 to 32` };
+    bits = +pre;
+  }
+  const mask = bits === 0 ? 0 : (0xFFFFFFFF << (32 - bits)) >>> 0;
+  if (((ip & mask) >>> 0) !== ip) return { error: `"${s}" has host bits set; write the network address` };
+  return { net: ip, mask };
+}
+function inNet(ip, n) { return n.any || ((ip & n.mask) >>> 0) === n.net; }
+function parsePort(s) { return /^\d{1,5}$/.test(s) && +s >= 1 && +s <= 65535 ? +s : null; }
+
+function parseRules(text) {
+  const rules = [], errors = [];
+  text.split('\n').forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const f = line.split(/\s+/);
+    const where = `Line ${i + 1}`;
+    if (f.length !== 5) { errors.push(`${where}: needs 5 fields, found ${f.length}`); return; }
+    const [action, proto, src, dst, port] = f.map(x => x.toLowerCase());
+    if (!['allow', 'deny'].includes(action)) { errors.push(`${where}: action must be allow or deny`); return; }
+    if (!['tcp', 'udp', 'any'].includes(proto)) { errors.push(`${where}: protocol must be tcp, udp or any`); return; }
+    const s = parseNet(src), d = parseNet(dst);
+    if (s.error) { errors.push(`${where}: ${s.error}`); return; }
+    if (d.error) { errors.push(`${where}: ${d.error}`); return; }
+    if (port !== 'any' && parsePort(port) === null) { errors.push(`${where}: port must be any or 1 to 65535`); return; }
+    rules.push({ action, proto, src, dst, port, s, d });
+  });
+  return { rules, errors };
+}
+// which fields of rule r match packet p = {proto, src (int), dst (int), port}
+function fields(r, p) {
+  return { proto: r.proto === 'any' || r.proto === p.proto, src: inNet(p.src, r.s), dst: inNet(p.dst, r.d),
+    port: r.port === 'any' || +r.port === p.port };
+}
+function allMatch(f) { return f.proto && f.src && f.dst && f.port; }
+// index of the first matching rule, or -1 for "no rule matched: default deny"
+function firstMatch(rules, p) { return rules.findIndex(r => allMatch(fields(r, p))); }
+// ---- end pure logic ----
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+function log(t) { $('log').prepend(el('li', '', t)); }
+
+for (const k of ['', ...Object.keys(PACKETS)]) {
+  const o = el('option', '', k ? `Packet ${k}: ${PACKETS[k][0]} ${PACKETS[k][1]} → ${PACKETS[k][2]}:${PACKETS[k][3]}` : '(custom packet)');
+  o.value = k; $('preset').append(o);
+}
+
+let rules = [], pkt = null, step = 0, result = null;   // result: {index} once decided; index -1 = default deny
+
+function readPacket() {
+  const src = ipToInt($('pSrc').value.trim()), dst = ipToInt($('pDst').value.trim()), port = parsePort($('pPort').value.trim());
+  $('pSrc').setAttribute('aria-invalid', src === null); $('pDst').setAttribute('aria-invalid', dst === null);
+  $('pPort').setAttribute('aria-invalid', port === null);
+  const bad = [];
+  if (src === null) bad.push('source address'); if (dst === null) bad.push('destination address');
+  if (port === null) bad.push('port (1 to 65535)');
+  return bad.length ? { bad } : { proto: $('pProto').value, src, dst, port };
+}
+function describe() { return `${$('pProto').value} ${$('pSrc').value.trim()} → ${$('pDst').value.trim()}:${$('pPort').value.trim()}`; }
+
+// any edit invalidates the old walk, so stale results are never shown
+function restart() {
+  step = 0; result = null;
+  const pr = parseRules($('rules').value);
+  rules = pr.rules;
+  $('rules').setAttribute('aria-invalid', pr.errors.length > 0);
+  const p = readPacket();
+  pkt = p.bad ? null : p;
+  const msg = $('msg');
+  if (pr.errors.length) { rules = null; msg.className = 'msg bad'; msg.textContent = 'Fix the rule table: ' + pr.errors.join('; ') + '.'; }
+  else if (!pkt) { msg.className = 'msg bad'; msg.textContent = 'Fix the packet: ' + p.bad.join(', ') + '.'; }
+  else { msg.className = 'msg'; msg.textContent = `Packet ${describe()}. Predict which rule decides it, then press Step or Run.`; }
+  draw();
+}
+
+function doStep() {
+  if (!rules || !pkt) { restart(); return false; }
+  if (result) return true;
+  if (step >= rules.length) { result = { index: -1 }; finish(); return true; }
+  const f = fields(rules[step], pkt);
+  if (allMatch(f)) { result = { index: step }; finish(); return true; }
+  const NAMES = { proto: 'protocol', src: 'source', dst: 'destination', port: 'port' };
+  const failed = Object.keys(f).filter(k => !f[k]).map(k => NAMES[k]).join(', ');
+  $('msg').className = 'msg';
+  $('msg').textContent = `Rule ${step + 1} does not match (${failed}: no match). Go on to the next rule.`;
+  step++;
+  draw();
+  return false;
+}
+function run() { if (!rules || !pkt) { restart(); return; } while (!doStep()) { /* walk to the decision */ } }
+
+function finish() {
+  const msg = $('msg');
+  if (result.index === -1) {
+    msg.className = 'msg bad';
+    msg.textContent = `No rule matched packet ${describe()}. The default policy decides: deny.`;
+    log(`${describe()}: default deny`);
+  } else {
+    const r = rules[result.index];
+    msg.className = r.action === 'allow' ? 'msg ok' : 'msg bad';
+    msg.textContent = `Rule ${result.index + 1} matches packet ${describe()}: ${r.action.toUpperCase()}. Rules below it are not checked.`;
+    log(`${describe()}: rule ${result.index + 1} ${r.action}`);
+  }
+  draw();
+}
+
+function draw() {
+  const tb = $('tbl'); tb.textContent = '';
+  if (!rules) return;
+  const upto = result ? (result.index === -1 ? rules.length : result.index + 1) : step;
+  rules.forEach((r, i) => {
+    const tr = el('tr');
+    const checked = pkt && i < upto, current = pkt && !result && i === step;
+    const f = pkt ? fields(r, pkt) : null;
+    const hit = result && result.index === i;
+    if (hit) tr.className = 'hit' + (r.action === 'deny' ? ' deny' : '');
+    else if (current) tr.className = 'cur';
+    else if (result && i > result.index && result.index !== -1) tr.className = 'skip';
+    tr.append(el('td', 'm', String(i + 1)), el('td', 'm', r.action));
+    for (const [k, v] of [['proto', r.proto], ['src', r.src], ['dst', r.dst], ['port', r.port]]) {
+      const td = el('td', 'm', v.replace(/([./])/g, '$1\u200b'));
+      if (checked || current) td.className += f[k] ? ' f-yes' : (checked ? ' f-no' : '');
+      tr.append(td);
+    }
+    let st = '';
+    if (hit) st = `✔ ${r.action}`;
+    else if (checked) st = '✘ no match';
+    else if (current) st = '▶ now';
+    else if (result && result.index !== -1 && i > result.index) st = 'not checked';
+    tr.append(el('td', 'status', st));
+    tb.append(tr);
+  });
+  const tr = el('tr');
+  const def = result && result.index === -1;
+  if (def) tr.className = 'hit deny';
+  const td = el('td', '', `No rule matched → default policy: deny${def ? '  ✔ decides' : ''}`); td.colSpan = 7;
+  tr.append(td); tb.append(tr);
+}
+
+function loadPacket(k) {
+  const [proto, src, dst, port] = PACKETS[k];
+  $('pProto').value = proto; $('pSrc').value = src; $('pDst').value = dst; $('pPort').value = String(port);
+  $('preset').value = k; restart();
+}
+function loadRules(lines, name) { $('rules').value = lines.join('\n'); log(`loaded ${name}`); restart(); }
+
+$('preset').onchange = () => { if ($('preset').value) loadPacket($('preset').value); };
+for (const id of ['pSrc', 'pDst', 'pPort', 'pProto']) $(id).addEventListener('input', () => { $('preset').value = ''; restart(); });
+$('rules').addEventListener('input', restart);
+$('bDraft').onclick = () => loadRules(DRAFT, 'first draft');
+$('bFixed').onclick = () => loadRules(FIXED, 'fixed table');
+$('bStep').onclick = doStep;
+$('bRun').onclick = run;
+function resetAll() { $('log').textContent = ''; $('rules').value = DRAFT.join('\n'); loadPacket('A'); }
+$('bReset').onclick = resetAll;
+resetAll();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const want = (got, exp, what) => { if (JSON.stringify(got) !== JSON.stringify(exp)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(exp)}`); };
+  const decide = k => { loadPacket(k); run(); return result.index === -1 ? 'default deny' : `${result.index + 1} ${rules[result.index].action}`; };
+  resetAll();
+  // notes 5.3 example, packets A-E with the first draft
+  want(['A', 'B', 'C', 'D', 'E'].map(decide), ['1 allow', '1 allow', '3 deny', '5 allow', '6 deny'], 'first draft');
+  // callout: step packet B; the first step decides
+  loadPacket('B'); doStep();
+  want(result && result.index, 0, 'step B decides at rule 1');
+  // callout: move the deny line to the top
+  $('rules').value = FIXED.join('\n'); restart();
+  want(decide('B'), '1 deny', 'fixed table B');
+  // notes 5.3 try: F, G, H on the fixed table
+  want(['F', 'G', 'H'].map(decide), ['6 deny', '1 deny', '4 allow'], 'try F-H');
+  // callout: delete the explicit deny and send E
+  $('rules').value = DRAFT.slice(0, 5).join('\n'); restart();
+  want(decide('E'), 'default deny', 'E without explicit deny');
+  if (!/default policy decides: deny/.test($('msg').textContent)) throw new Error('default deny not explained');
+  // stepping walks one rule at a time
+  $('rules').value = DRAFT.join('\n'); loadPacket('D');
+  for (let i = 0; i < 4; i++) { if (doStep()) throw new Error('D decided too early'); }
+  if (!doStep() || result.index !== 4) throw new Error('D should be decided at rule 5');
+  // bad input must not reuse old results
+  $('rules').value = 'allow tcp any 300.1.1.1 80'; restart();
+  if (rules !== null || !/Fix the rule table/.test($('msg').textContent)) throw new Error('bad address accepted');
+  run(); if (result !== null) throw new Error('run used old rules');
+  $('rules').value = 'allow tcp 10.0.0.5/24 any 22'; restart();
+  if (rules !== null) throw new Error('host bits accepted');
+  $('rules').value = 'permit tcp any any 22'; restart();
+  if (rules !== null) throw new Error('bad action accepted');
+  $('rules').value = DRAFT.join('\n'); loadPacket('A'); $('pPort').value = '0'; restart();
+  if (pkt !== null || !/Fix the packet/.test($('msg').textContent)) throw new Error('port 0 accepted');
+  $('pPort').value = '443'; $('pSrc').value = '<b>x</b>'; restart();
+  if (pkt !== null || $('msg').querySelector('b')) throw new Error('markup in packet');
+  // /0 and /32 edge cases
+  $('rules').value = 'deny tcp 0.0.0.0/0 192.168.10.10/32 443'; loadPacket('A'); run();
+  want(result.index, 0, '/0 and /32');
+  resetAll();
+};
+}
+</script>
+</body>
+</html>

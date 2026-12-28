@@ -1,0 +1,55 @@
+{
+  "unit": 5,
+  "verdict": "PASS",
+  "score": 8.7,
+  "criteria": {"accuracy": 9, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 8, "exam_readiness": 9},
+  "verify_script": "exit 0. Planted 15 wrong values in a scratch copy of the notes (ESP totals 1468/1052, padding 14, tunnel-vs-transport difference 16, the 4-sigma threshold 9.38, the code output 'threshold 8.29', the try-answer threshold 15.24, the amplification figures 280 and Q6 = 40, flood x10, the toy RSA signature 1700, the DH key 2, the try packet H answer, the code output '50080 open', and rule 5's port in the table): every one was caught. The real files were not changed. Checked independently in Python: the toy RSA values (h=2523, sig=1700, wrapped=2790, unwrap=65), the toy DH values (A=8, B=19, key=2), the anomaly thresholds 8.29, 9.38 and 15.24, and the ESP sizes 1468/1452, 572/556 and 1068/1052. Hand-checked: the firewall decisions A-H and Q9 (a)-(c). check_unit.py: 0 errors, 0 warnings (157% of the word budget, 7 [verify] markers). interactive.py check: ok, and both screenshots look right (desktop and phone; no sideways scrolling). Copied the page's pure logic (parseRules/firstMatch) into Node and compared it with a Python ipaddress reference on 3000 random rule tables (0 to 7 rules, prefixes /0 to /32, any/tcp/udp): 0 mismatches. Did all three steps of the callout by reading the code and selfTest: B gives rule 1 allow, the moved table gives rule 1 deny, and E without the explicit deny gives the default deny.",
+  "issues": [
+    {
+      "severity": "major",
+      "location": "5.8 TLS and 5.9 IPSec (interactive pages)",
+      "problem": "The unit has only one interactive page (firewall-rules.html, 5.3). Two topics have steps or a parameter, which INTERACTIVE.md names as page candidates ('packet exchange'). The TLS 1.3 handshake with its toy Diffie-Hellman is a step-by-step message exchange. The ESP packet-size calculation depends on the packet size and the mode. Students practise both in the try box and in Q10/Q12, but they have nothing to explore.",
+      "fix": "Add interactive/esp-packet-size.html (topic 5.9). It takes an original packet size and the mode (transport/tunnel), draws the layout of Figure 5.12 with the byte count of each field, shows the padding to 16, and checks against 1400 -> 1468/1452 and 500 -> 572/556. Link it from 5.9 with a predict-then-try prompt ('predict the padding for a 500-byte packet in transport mode'). Optionally add a TLS 1.3 / toy-DH stepper for 5.8, where students choose a and b and watch A, B and the key, using p=23, g=5, a=6, b=15 as the default."
+    },
+    {
+      "severity": "minor",
+      "location": "5.8, paragraph after the definition ('...are all deprecated (as of 2021, RFC 8996)')",
+      "problem": "RFC 8996 (2021) deprecates only TLS 1.0 and 1.1. SSL 2.0 was prohibited by RFC 6176 (2011) and SSL 3.0 by RFC 7568 (2015). The text says SSL 3.0 is weak because of old hashes, but its well-known break was POODLE (CBC padding), so the reason given is too narrow.",
+      "fix": "Write: 'SSL 2.0 and 3.0 were prohibited in 2011 and 2015, and TLS 1.0 and 1.1 were deprecated in 2021 (RFC 8996), because of weak hashes (MD5, SHA-1) and known attacks; in 2026 only TLS 1.2 and 1.3 should be enabled.'"
+    },
+    {
+      "severity": "minor",
+      "location": "5.8 TLS 1.2 vs 1.3 table, row 'Key exchange': '(EC)DHE only, so forward secrecy always'",
+      "problem": "This overstates TLS 1.3. TLS 1.3 also has a PSK-only resumption mode, which has no (EC)DHE and no forward secrecy. The full handshake taught here does use (EC)DHE, so the claim is true for that handshake only.",
+      "fix": "Change to '(EC)DHE in every full handshake, so forward secrecy by default (RSA key transport removed)'."
+    },
+    {
+      "severity": "minor",
+      "location": "5.1 Port scanning: the connect_scan code and check question 3",
+      "problem": "The Python scanner prints 'closed' for any non-zero connect_ex result. A filtered port (time-out) would therefore be labelled 'closed', which contradicts the open/closed/filtered definition just given. Check question 3 also says 'In the scan output above, what would Nmap report...', but the output above comes from the Python program, not Nmap.",
+      "fix": "Add one comment line in the code: '# a time-out (no answer) would really mean filtered; this simple scanner calls it closed'. Reword check Q3 as: 'If a firewall silently dropped the SYN to port 50023, what would Nmap report for it, and what would our Python scanner print?' Then add 'our scanner would still print closed' to answer 3."
+    },
+    {
+      "severity": "minor",
+      "location": "Throughout: WPA2/WPA3 (5.2 table onward), IoT (5.1 DoS definition), ICMP (5.1 DoS table), router ACLs (5.2), SYN cookies and open resolvers (5.1 DoS table), NAT (5.6 port table, defined only in 5.9), Nmap (named in 5.1 before Lab 6 introduces it)",
+      "problem": "Terms are used without being expanded or defined, or before their definition, which breaks the style note 'every technical term is defined before use' for second-language readers. WPA is never expanded in any unit. MAC is also used for two things: 'MAC address' in 5.1 and 'MAC (a keyed hash)' in 5.8. That will confuse readers.",
+      "fix": "Expand at first use: 'WPA2/WPA3 (Wi-Fi Protected Access, the Wi-Fi encryption standards)', 'IoT (Internet of Things) devices', 'ICMP (Internet Control Message Protocol) echo', 'router ACLs (access control lists, Unit 3)'. Add one clause each for SYN cookies ('the server keeps no state until the ACK returns') and 'open resolvers (DNS servers that answer anyone)'. In the 5.6 port table write 'NAT (address translation, 5.9)'. In 5.8 write 'a message authentication code (MAC, a keyed hash; not the MAC address of 5.1)'."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers: 5.8 answer 3 ('push clients down to a weaker version') and Q11 model answer ('needs a proxy for each protocol')",
+      "problem": "Both model answers use facts the body does not teach: downgrade attacks, and the need for one proxy per protocol. The style notes require model answers to use only facts taught in the body.",
+      "fix": "Add one sentence to 5.8 after the version history: 'If old versions stay enabled, an attacker in the middle can force both sides down to the weakest one they share (a downgrade attack).' Add to the application-proxy paragraph in 5.3: 'Each protocol needs its own proxy program.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Whole unit (length)",
+      "problem": "11,275 words is 157% of the 7,200 budget. The style notes ask for 130-150%. It is under the 160% hard limit, but any addition (such as the fixes above) will push it over.",
+      "fix": "Cut about 500 words of prose so the fixes have room. Candidates: the Pfleeger list repeated in the 5.2 definition and the paragraph after it, and the Q7 model answer, which repeats the 5.2 table almost word for word."
+    }
+  ],
+  "strengths": [
+    "Every number is computed and read from the notes by a verify script that caught all 15 planted errors; the firewall page matched a Python ipaddress reference on 3000 random tables.",
+    "Technical content is accurate: ESP field sizes (8+16+pad+2+16), AH/ESP protocol numbers 50/51, IKE 500/4500, the SA triple, Snort sid range, TLS dates, and the PGP sign-compress-encrypt-encode order."
+  ]
+}

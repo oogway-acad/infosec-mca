@@ -1,0 +1,50 @@
+{
+  "unit": 4,
+  "verdict": "PASS",
+  "score": 8.6,
+  "criteria": {"accuracy": 8, "coverage": 9, "clarity": 9, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "Round 2. verify exits 0 in place. check_unit: 0 errors, 0 warnings; length 7185 words, 159.7% of 4500, just under the 160% cap. I recomputed these by hand from the hostel table: the Q8 individual tracker (women 0+100+300+200 = 600, women not in Everest 500, 600-500 = 100) and the Q8 general tracker (q(C OR T) = 100+300 = 400, q(C OR NOT T) = 700, q(T) = 300, q(NOT T) = 700, 400+700-300-700 = 100, query sets 3 to 6 records); the mean attack (9000/4 = 2250, 5000/3 = 1666.67, difference 4000); the Hari tracker (11000-9000 = 2000); rounding (600->500, 400->500, difference 0); the binary search (ceil(log2 100001) = 17); and the Library try (17, Rs 14,000, Rs 2,000, -23). All agree. verify needs ../interactive, so I tested it on a copy of units/ and interactive/ in the scratchpad. I planted 34 wrong numbers there. verify caught 29, including every code output, every try and model-answer number, and the Q11 n-item k-percent figures. It missed 5, listed below as a minor issue. The real files were not touched. interactive.py check: both pages ok. I looked at the screenshots and found no layout problems. I fuzzed inference-lab's pure run() under node against real sqlite3 with 600 random queries (1-3 clauses, all four joins, n from 0 to 5, rounding on and off). There were 0 mismatches in query-set size, refusal or value. I read the two-phase-update logic against the example: a crash before step 7b, then Recover, repeats from 7a and gives 57 and Rs 7,500. A crash before step 6 discards the shadows. The faulty mode subtracts twice.",
+  "earlier_issues": "All 12 issues from r1 are fixed. (1) Combined results is now correctly a separate control from limited response suppression in the text, the table and Answer 4.4 Q2. (2) Distributed databases now appears in the definition, its own subsection, the table, the Summary and Q12. (3) The median attack and linear system vulnerability are added, with marking points in Q11. (4) There is a note on where the commit flag sits. (5) The chosen-plaintext attack is defined inline. (6) Differential privacy is defined and the SQL injection reference is removed. (7) The polyinstantiated version now has key label C, and the text explains why. (8) Q4 is rephrased so its answer is a negative result. (9) Model answers are now 226-248 words (medium) and 489-494 words (long). (10) verify covers the six prose numbers from r1. (11) The suppression and concealment lists are bulleted. (12) The callout now says the page rounds averages too.",
+  "issues": [
+    {
+      "severity": "major",
+      "location": "4.6 Integrity lock, paragraph after the definition ('The checksum must be unforgeable ... unique ... and must make any label change detectable'); Practice Q9 and its marking point 'Properties: unforgeable, unique, label protected (2 marks)'",
+      "problem": "Pfleeger's named list is for the sensitivity label in an integrity lock. The label must be unforgeable (a subject cannot create a new level), unique (it cannot be copied from another element) and concealed (a subject cannot even tell an element's level). The notes give the list for the checksum instead, and swap 'concealed' for 'label change detectable'. A student who answers 'what properties must the sensitivity label have?' from these notes will miss 'concealed', and Q9's marking scheme rewards the wrong list.",
+      "fix": "After the definition, add: 'Pfleeger says the sensitivity label must be unforgeable (no one can create a new level for an element), unique (no one can copy another element's level) and concealed (no one can even tell an element's level). The keyed checksum gives the first two; concealment needs the label to be encrypted, which the sensitivity lock does.' Keep the checksum sentence as the mechanism. Change Q9 to 'What properties must its sensitivity label have, and how does the keyed hash of Unit 2 provide them?'. Change its marking point to 'Label unforgeable, unique, concealed (2 marks)' and give one sentence to each in the model answer."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers Q11, the n-item k-percent paragraph ('With n = 1 and k = 50, the Everest-women aid cell ... is hidden, and so is the Annapurna-women cell')",
+      "problem": "The answer names two hidden cells, but under the rule with n = 1 and k = 50 every non-zero cell of the aid table is hidden. Annapurna men is 3000 of 4000 = 75%, and Everest men (Ishan) and Kanchenjunga men (Hari) are both 100%. A student who applies the rule will think only two cells go.",
+      "fix": "Add: 'In fact, the rule hides every non-zero cell here, including Annapurna men (Chandra's 3,000 is 75% of 4,000). On a table this small, suppression costs almost all the precision.' This also strengthens the evaluation point."
+    },
+    {
+      "severity": "minor",
+      "location": "4.3 check Q1 ('no rows for students fined more than Rs 500') and Answer 4.3 Q1",
+      "problem": "Getting no rows for 'fine > 500' tells you that every fine is at most Rs 500. That is really a bound. The answer gives 'Negative result ... may also be read as a bound', so an examiner will not know which answer earns the mark. This is the same ambiguity r1 found in Q4, now in the check question.",
+      "fix": "Change the question to one with a single answer, for example 'The query \"students with no fine\" lists Asha but not Deepa. What does this disclose about Deepa?' (negative result). Or keep the question and give the answer as 'Bounds: every fine is at most Rs 500.'"
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-04.verify.py",
+      "problem": "Five planted errors pass verify. These are 'Seventeen bounds give' (a number written as a word), the Figure 4.5 sizes ('4 records, allowed', 'Kanchenjunga, 3, allowed'), the prose 'Both query sets (4 and 3 students)', and the 4.5 example label '(C)' in 'Kathmandu Press (C)'. The misconception's 'allowed queries of 4 and 3 records' is also not checked.",
+      "fix": "Add grab() checks that compare the Figure 4.5 sizes and both '4 and 3' sentences with size(F) and size(FK). Compare 'Seventeen' with the asked count (map the word, or write '17'). Check the Kathmandu label against the appended row in the polyinstantiation code."
+    },
+    {
+      "severity": "minor",
+      "location": "Before you start, Unit 3 bullet ('levels unclassified < confidential < secret < top secret')",
+      "problem": "Unit 3 (3.10) teaches five ranks: unclassified < restricted < confidential < secret < top secret. Leaving out 'restricted' makes the recap disagree with Unit 3.",
+      "fix": "Write 'unclassified < restricted < confidential < secret < top secret (this unit uses three of them: U < C < S)'."
+    },
+    {
+      "severity": "minor",
+      "location": "Figure 4.1 concept map; Summary bullet 5; Q11 question text '(sum, count, mean)'",
+      "problem": "The median attack and the distributed-database design are now taught, but the concept map leaves out both. Summary bullet 5 and the Q11 wording also leave out the median attack and linear system vulnerability, which the Q11 marking points reward.",
+      "fix": "In the map, add 'median' to 'Direct, sum, count, mean' and 'distributed' to 'Front end, filters, views'. Add 'median attacks and linear systems' to Summary bullet 5, and write 'indirect (sum, count, mean, median)' in Q11. The unit is at 159.7% of its budget, so make up for the extra words with an equal cut, for example in the Q12 model answer."
+    }
+  ],
+  "strengths": [
+    "Every attack runs as real sqlite3 on one consistent table. The inference page matched sqlite on 600 random queries, and all r1 fixes are in place.",
+    "The two-phase update example, its try, Q7 and the page share the same numbers, and the faulty-design mode shows exactly why the commit phase must copy."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "unit": 7,
+  "verdict": "PASS",
+  "score": 8.7,
+  "criteria": {"accuracy": 9, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0. Planted 16 wrong values one at a time in a scratch copy of the notes and page (example 4% share, example deadline weekday, try fine, try deadline hour, Q5 share, check-3 share, lab sum B, table row C total, try answer E total, what-if D total, masked-phone output, ETA s.46 fine back to Rs 2,000,000, Q7 s.47 fine, removal of B's consent-at-login sentence, page score for D, page rules for B); all 16 caught; real files unchanged (md5 checked). Recomputed independently with `date`: 6 Mar 2026 is a Friday, 9 Mar a Monday; 22 Apr 2026 a Wednesday, 25 Apr a Saturday. 4% x 50 = 2 < 20 so cap 20; 4% x 3000 = 120; 2% x 900 = 18 > 10; 4% x 400 = 16 -> 20; 4% x 1000 = 40; lab totals -3/+3/-2; quiet fix +2/0, and -1 after the what-if. check_unit.py: 0 errors, 0 warnings (158% of budget, under the 160% limit). interactive.py check: ethics-scorecard.html ok; desktop and phone screenshots clean. Drove the page with 400 random score/rule settings via puppeteer against an independent reference of totals and the agree/disagree/no-clear-answer message: 0 mismatches. Both callout predictions (D vs E disagree; customers -5 makes both choose E) match the page. All 10 round-1 issues are fixed: s.46 now Rs 200,000 [verify]; piracy answer relies on the Copyright Act only, body says 'possibly s.44 [verify]'; 7.1 now states Nepal has no separate data-protection authority, so Q11 is supported; s.52 given as 2 years, Rs 100,000; GDPR 'applies since' in Key terms and Q11; payroll example reworded via contract and table says 'people in the EU'; Article 28 list corrected; supervisory authority, turnover, processor and whistle-blower glossed; option B now includes consent at login; Q7 gives two concrete penalties.",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "7.1 comparison table (ETA / Privacy Act / GDPR), row 'Maximum penalty'",
+      "problem": "Says 'Up to 5 years or Rs 100,000 (s. 47)' and 'Up to 3 years or Rs 30,000'. The offences table and the Privacy Act bullet say 'or both'. A student may learn that the court must choose one.",
+      "fix": "Write 'Up to 5 years, Rs 100,000 or both (s. 47) [verify]' and 'Up to 3 years, Rs 30,000 or both [verify]'."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q11 model answer, paragraph 1 ('People also have little power to bargain...') and paragraph 2 ('Sensitive information ... gets special protection'); Q11 marking point 'power imbalance'",
+      "problem": "The body never says the Privacy Act gives sensitive information extra protection; it only defines the term and lists examples. The power-imbalance point is also not taught. The style rule says model answers use only facts taught in the body.",
+      "fix": "In 7.1, after the sensitive-information definition, add one sentence: 'The Act protects sensitive information more strictly than other personal information [verify].' And add to 'Why data needs its own law': 'A single person has little power to bargain with a large company over how their data is used.' Or remove both claims from the model answer."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q12 model answer, 'Consequences' paragraph",
+      "problem": "Asserts 'Scoring benefits and harms for all stakeholders gives (c) the highest total' but shows no scores. The unit teaches a numeric step 4, and the 2-mark marking point for consequence analysis would expect the scores to be shown.",
+      "fix": "Add a small table of scores for (patients, hospital, IT head, pharma company, society) for options a, b and c with totals (for example a = -5 -4 +3 +3 +1 = -2; b = +1 0 0 -1 -1 = -1; c = +1 +2 0 +2 +2 = +7), and say these are judgments."
+    },
+    {
+      "severity": "minor",
+      "location": "Q12 question and model answer: 'anonymized', 'de-identified', 're-identification', 'ethics committee'",
+      "problem": "None of these terms is defined in the body; second-language readers meet them first in a 10-mark question.",
+      "fix": "In 7.2 item 10 (Data gathering), add: '**Anonymized** (de-identified) data has names and ID numbers removed; **re-identification** is working out who a record belongs to by combining what remains with other data.' In the Q12 answer, gloss 'ethics committee (a hospital board that approves research on patients)'."
+    },
+    {
+      "severity": "minor",
+      "location": "7.1 'The Constitution of Nepal (2015)' ('inviolable'); comparison table cell 'One of six lawful bases'; 7.1 ETA item 1 'Controller of Certification'",
+      "problem": "'Inviolable' and 'lawful basis' are not glossed. 'Controller of Certification' sits a few lines after 'data controller' and can be confused with it.",
+      "fix": "Write 'are inviolable (may not be violated)'; change the cell to 'One of six lawful bases (legal reasons to process data, such as consent or a contract)'; add '(a government office, not a data controller)' after 'Controller of Certification'."
+    },
+    {
+      "severity": "minor",
+      "location": "Practice questions",
+      "problem": "No practice question tests harmful actions or the ethical side of patents, copyright and trade secrets. These are four of the ten syllabus issues, and only the 7.2 check covers them in passing.",
+      "fix": "Add a 5-mark question, for example 'Explain harmful actions and the ethical issues of using others' intellectual property (patents, copyright, trade secrets), with one example each', with marking points and a model answer drawn from 7.2 items 3 to 6."
+    },
+    {
+      "severity": "minor",
+      "location": "7.1 opening paragraph, Foodmandu sentence",
+      "problem": "Reports at the time (March 2020) describe the data of about 50,000 users being leaked and published online by a hacker; 'offered for sale' is not clearly supported.",
+      "fix": "Write 'In 2020 the data of tens of thousands of users of the Nepali app Foodmandu was leaked online [verify].'"
+    }
+  ],
+  "strengths": [
+    "Every round-1 issue is fixed, and the verify script now also pins the ETA penalties, Q7's quoted penalties and option B's consent wording.",
+    "The ethics scorecard page matches an independent reference on 400 random inputs."
+  ]
+}

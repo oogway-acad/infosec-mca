@@ -1,0 +1,57 @@
+{
+  "unit": 3,
+  "verdict": "PASS",
+  "score": 9.0,
+  "criteria": {"accuracy": 9, "coverage": 9, "clarity": 9, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 9},
+  "verify_script": "exit 0 ('all checks passed'). Mutation test on a copy (units/unit-03.md + verify.py + interactive/ in a scratch folder; real files untouched, md5 confirmed): 30 of 30 planted wrong values made it fail (price-attack loss Rs 89,100 and total Rs 900, salami 1.855 paisa and Rs 12,000, Slammer 144.5 s, covert channel 204.8 s, base/bounds 41,500, segment 22,500 and 13,999, paging 37,576, 21,788, Q10 952 and 23,432, 62^8 6.1 hours, 95^12 1.7 million years, PIN 5.7 years and Q4 16.7 minutes, FAR/FRR at 60 and 72, Diceware 4.2 days, H 51.7 and 90.1 years, worm 9 hours, mode 750, 7 of 8 bytes and 24 letters, Q14 20.9 s, Biba decision in example 3.11, Chinese Wall try answer); a prose-only edit passed as expected. Independently recomputed: PBKDF2 outputs deabd5def3de4aeb / 7c5657301c8e56ef, 7776^5/1e10 = 90.09 years, 95^12/1e10 = 1.71 million years, 62^8/1e10 = 6.07 hours, salami 0.00835+0.00025+0.00995 = 1.855 paisa, paging 3x4096 r712 -> 37,576 and 2x2048 r904 -> 23,432, TOTP 94287082/287082/359152 match RFC 6238/4226 test vectors, all BLP/Biba decisions in the example and try. check_unit.py: 0 errors, 0 warnings, 150% of word budget, 6 [verify] markers. interactive.py check: 3/3 pages ok; screenshots reviewed. Drove all three pages in headless Chrome (puppeteer from Mermaid CLI) through their real controls against independent references written separately: 300 random buffer copies (canary on/off, strcpy/checked), 300 password policies (H and worst-case N/R), 400 BLP/Biba label pairs: 1,000 cases, 0 mismatches. Non-ASCII input is rejected and Copy all is disabled.",
+  "round1_issues": "All 12 round-1 issues fixed: canary now starts with 00 (page, 3.2 table, callout asks Lalitpur vs Kathmandu, selfTest updated); Pfleeger's Biba naming note added in 3.11 and on the page; Thompson lecture dated 1983/1984; capability examples are file descriptors and Kerberos tickets; Figure 3.12 relabelled; polymorphic decryptor mutation added; %n and external fragmentation now taught in the body and 'firewalls' removed from the 3.3 answer; HAZOP, SIM swap, microkernel and LSM glossed; virtualization paragraph added in 3.12; worm/virus misconception softened; code panel wraps and the page explains greet() vs main(); length down to 150%.",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "Connections, paragraph 2: 'inference (a covert channel through queries)'",
+      "problem": "Inference is deducing sensitive data from allowed query results; it is not a covert channel as 3.4 defines one (a signalling mechanism, usually driven by a Trojan, not meant for communication). Unit 4 will define inference differently, and a student may conflate the two in an exam.",
+      "fix": "Write 'inference (deducing sensitive data from the answers to allowed queries)'."
+    },
+    {
+      "severity": "minor",
+      "location": "3.14 Windows paragraph: 'A sandboxed browser tab runs at Low, so malware in it cannot change your Medium documents.'",
+      "problem": "Chrome and Edge renderer processes run at the Untrusted integrity level, below Low; Low was Internet Explorer's Protected Mode. The no-write-up point is right, the level is out of date.",
+      "fix": "Write 'A sandboxed browser tab runs at Low or an even lower (Untrusted) level, so malware in it cannot change your Medium documents.'"
+    },
+    {
+      "severity": "minor",
+      "location": "3.4 misconception: 'A channel of just a few bits per second leaks a strong password in seconds.'",
+      "problem": "A strong (about 80-bit) password at 3 bits per second takes about 27 seconds; 'in seconds' overstates, and the worked example right above uses 10 bits per second.",
+      "fix": "Write '... leaks a strong password in well under a minute (80 bits at 3 bits per second take about 27 seconds).'"
+    },
+    {
+      "severity": "minor",
+      "location": "3.13 'Typical flaws found'",
+      "problem": "Pfleeger's list of typical OS flaws also includes time-of-check to time-of-use and frames the first item as user interaction / I/O processing; TOCTTOU is missing, although the unit taught it in 3.2.",
+      "fix": "Add 'and **time-of-check to time-of-use** errors (3.2)' to the list."
+    },
+    {
+      "severity": "minor",
+      "location": "3.7 last paragraph before the misconception: 'Modern processors put read, write and execute bits on each page'",
+      "problem": "x86 page-table entries have a present bit, a writable bit and a no-execute (NX) bit; there is no separate read bit (a present page is readable).",
+      "fix": "Write 'Modern processors mark each page as writable or not and executable or not (the NX bit)'."
+    },
+    {
+      "severity": "minor",
+      "location": "3.2 comparison table row 'Incomplete mediation': 'against a whitelist'; 3.5 flawfinder output '[MS-banned]'; 3.14 table 'Active Directory'; 3.8 'NTFS'",
+      "problem": "Terms used without a gloss for second-language readers.",
+      "fix": "Gloss in a few words: 'an allow-list (a list of the only values accepted)', 'MS-banned (on Microsoft's list of banned functions)', 'Active Directory (Windows' central user and computer directory)', 'NTFS (the Windows file system)'."
+    },
+    {
+      "severity": "minor",
+      "location": "3.1 'Kinds of flaws': 'divide flaws into intentional ... and inadvertent (accidental), in six groups'",
+      "problem": "Reads as if all flaws fall into six groups; the six groups are the inadvertent flaws only.",
+      "fix": "Write '... and **inadvertent** (accidental). Inadvertent flaws fall into six groups:'."
+    }
+  ],
+  "strengths": [
+    "Every round-1 issue is fixed, including the canary behaviour, which now matches real glibc.",
+    "Every number is code-checked; the verify script caught all 30 planted errors, and the three pages agree with independent references on 1,000 random inputs.",
+    "Security models, Chinese Wall, TCSEC/CC and Kerberos content is accurate, and model answers stay within what the body teaches."
+  ]
+}

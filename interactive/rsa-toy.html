@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA and Diffie-Hellman with small numbers</title>
+<meta name="description" content="Choose two small primes and a public exponent, and see n, phi(n), the extended Euclid steps for d, and square-and-multiply encryption and decryption. A second panel runs a Diffie-Hellman key exchange. Bad choices are explained.">
+<meta name="topic" content="2.6">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+.inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+label { display: block; font-size: 13px; color: var(--muted); }
+input[type=number] { width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: 15px ui-monospace, monospace; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.row button { flex: 1 1 120px; }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.msg { min-height: 44px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.steps { font: 13px/1.7 ui-monospace, monospace; background: var(--code-bg); border-radius: 8px; padding: 8px 12px;
+  white-space: pre-wrap; margin: 0 0 10px; }
+.steps:empty { display: none; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font: 14px ui-monospace, monospace; margin: 0 0 10px; }
+.keys dt { color: var(--muted); }
+.keys dd { margin: 0; font-weight: 700; }
+h3 { font-size: 14px; margin: 12px 0 4px; }
+.hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RSA and Diffie-Hellman with small numbers</h1>
+  <p>Toy sizes only (primes up to 1000). Real keys use numbers hundreds of digits long. Same method and numbers as the notes, topic 2.6.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="RSA">
+    <h2>RSA</h2>
+    <div class="inputs">
+      <div><label for="p">p (prime)</label><input type="number" id="p" min="2" max="1000"></div>
+      <div><label for="q">q (prime)</label><input type="number" id="q" min="2" max="1000"></div>
+      <div><label for="e">e</label><input type="number" id="e" min="2"></div>
+      <div><label for="m">message m</label><input type="number" id="m" min="0"></div>
+    </div>
+    <div class="row">
+      <button id="bGen" class="primary">Generate, encrypt, decrypt</button>
+      <button id="bReset">Reset to example</button>
+    </div>
+    <div id="rmsg" class="msg" role="status" aria-live="polite"></div>
+    <dl class="keys" id="rkeys"></dl>
+    <h3>1. Find d (extended Euclid)</h3>
+    <pre class="steps" id="euclid"></pre>
+    <h3>2. Encrypt: c = m^e mod n</h3>
+    <pre class="steps" id="encs"></pre>
+    <h3>3. Decrypt: m = c^d mod n (square-and-multiply)</h3>
+    <pre class="steps" id="decs"></pre>
+  </section>
+
+  <section class="panel" aria-label="Diffie-Hellman">
+    <h2>Diffie-Hellman key exchange</h2>
+    <div class="inputs">
+      <div><label for="dp">p (prime)</label><input type="number" id="dp" min="3" max="1000"></div>
+      <div><label for="dg">g</label><input type="number" id="dg" min="2"></div>
+      <div><label for="da">Asha's a</label><input type="number" id="da" min="1"></div>
+      <div><label for="db">Bikash's b</label><input type="number" id="db" min="1"></div>
+    </div>
+    <div class="row">
+      <button id="dGo" class="primary">Exchange</button>
+      <button id="dReset">Reset to example</button>
+    </div>
+    <div id="dmsg" class="msg" role="status" aria-live="polite"></div>
+    <pre class="steps" id="dsteps"></pre>
+    <p class="hint">Eve sees p, g, A and B. She does not see a, b or the shared key.</p>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const RSA_DEFAULT = { p: 5, q: 11, e: 3, m: 9 };
+const DH_DEFAULT = { p: 23, g: 5, a: 6, b: 15 };
+const $ = id => document.getElementById(id);
+const isPrime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+const mod = (a, n) => ((a % n) + n) % n;
+
+function readInt(id, lo, hi) {
+  const raw = $(id).value.trim(), ok = /^\d{1,7}$/.test(raw) && +raw >= lo && +raw <= hi;
+  $(id).setAttribute('aria-invalid', String(!ok));
+  return ok ? +raw : null;
+}
+
+// square-and-multiply, highest power first, as in the notes (numbers stay below 2^53)
+function powSteps(b, e, n) {
+  const lines = [], parts = [];
+  for (let k = 1; k <= e; k *= 2) if (e & k) parts.push(k);
+  lines.push(`${e} = ${parts.slice().reverse().join(' + ')}`);
+  const sq = {}; let v = mod(b, n);
+  for (let k = 1; k <= e; k *= 2) {
+    sq[k] = v;
+    lines.push(k === 1 ? `${b}^1 mod ${n} = ${v}` : `${b}^${k} mod ${n} = ${sq[k / 2]}² mod ${n} = ${v}`);
+    v = v * v % n;
+  }
+  const use = parts.slice().reverse();
+  let r = sq[use[0]];
+  for (const k of use.slice(1)) { const nr = r * sq[k] % n; lines.push(`${r} × ${sq[k]} mod ${n} = ${nr}`); r = nr; }
+  lines.push(`so ${b}^${e} mod ${n} = ${r}`);
+  return { r, lines };
+}
+
+let rsa = null;
+function rsaRun() {
+  const p = readInt('p', 2, 1000), q = readInt('q', 2, 1000), e = readInt('e', 2, 9999999), m = readInt('m', 0, 9999999);
+  for (const id of ['rkeys', 'euclid', 'encs', 'decs']) $(id).textContent = '';
+  rsa = null;
+  const bad = t => { $('rmsg').className = 'msg bad'; $('rmsg').textContent = t; };
+  if ([p, q, e, m].includes(null)) return bad('Fill every box with a whole number: p and q from 2 to 1000, e at least 2, m at least 0.');
+  if (!isPrime(p)) { $('p').setAttribute('aria-invalid', 'true'); return bad(`p = ${p} is not prime.`); }
+  if (!isPrime(q)) { $('q').setAttribute('aria-invalid', 'true'); return bad(`q = ${q} is not prime.`); }
+  if (p === q) return bad('p and q must be different primes; with p = q, n is easy to factor (just take its square root).');
+  const n = p * q, phi = (p - 1) * (q - 1);
+  if (e >= phi) { $('e').setAttribute('aria-invalid', 'true'); return bad(`e must be less than φ(n) = ${phi}.`); }
+  const g = gcd(e, phi);
+  if (g !== 1) { $('e').setAttribute('aria-invalid', 'true'); return bad(`gcd(${e}, ${phi}) = ${g}, not 1, so e has no inverse mod φ(n): no private key d exists. Choose another e.`); }
+  if (m >= n) { $('m').setAttribute('aria-invalid', 'true'); return bad(`The message must be smaller than n = ${n}, because results are taken mod n.`); }
+  // extended Euclid: record divisions, then back-substitute
+  const lines = [];
+  let [a, b] = [phi, e], [x0, x1] = [0, 1]; // coefficient of e
+  while (b !== 0) {
+    const qq = Math.floor(a / b), r = a % b;
+    lines.push(`${a} = ${qq} × ${b} + ${r}`);
+    [a, b] = [b, r]; [x0, x1] = [x1, x0 - qq * x1];
+  }
+  const d = mod(x0, phi);
+  lines.push(`back-substituting gives 1 = ${x0} × ${e} + (multiple of ${phi})`);
+  lines.push(`d = ${x0} mod ${phi} = ${d}`);
+  lines.push(`check: ${e} × ${d} mod ${phi} = ${e * d % phi}`);
+  $('euclid').textContent = lines.join('\n');
+  const enc = powSteps(m, e, n), dec = powSteps(enc.r, d, n);
+  $('encs').textContent = enc.lines.join('\n');
+  $('decs').textContent = dec.lines.join('\n');
+  for (const [k, v] of [['n = p × q', n], ['φ(n)', phi], ['public key (e, n)', `(${e}, ${n})`], ['private key d', d], ['ciphertext c', enc.r], ['decrypted', dec.r]]) {
+    const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; $('rkeys').append(dt, dd);
+  }
+  rsa = { n, phi, d, c: enc.r, back: dec.r };
+  $('rmsg').className = 'msg ok';
+  $('rmsg').textContent = `Message ${m} encrypts to ${enc.r} and decrypts back to ${dec.r}.`;
+}
+
+let dh = null;
+function dhRun() {
+  const p = readInt('dp', 3, 1000), g = readInt('dg', 2, 999), a = readInt('da', 1, 999), b = readInt('db', 1, 999);
+  $('dsteps').textContent = ''; dh = null;
+  const bad = t => { $('dmsg').className = 'msg bad'; $('dmsg').textContent = t; };
+  if ([p, g, a, b].includes(null)) return bad('Fill every box with a whole number: p from 3 to 1000, the others below 1000.');
+  if (!isPrime(p)) { $('dp').setAttribute('aria-invalid', 'true'); return bad(`p = ${p} is not prime.`); }
+  if (g >= p) { $('dg').setAttribute('aria-invalid', 'true'); return bad(`g must be smaller than p = ${p}.`); }
+  if (a >= p - 1 || b >= p - 1) return bad(`The secrets a and b must be between 1 and p − 2 = ${p - 2}.`);
+  const A = powSteps(g, a, p), B = powSteps(g, b, p), sA = powSteps(B.r, a, p), sB = powSteps(A.r, b, p);
+  $('dsteps').textContent = [`Asha: A = ${g}^${a} mod ${p}`, ...A.lines, '', `Bikash: B = ${g}^${b} mod ${p}`, ...B.lines, '',
+    `Asha's key: B^a = ${B.r}^${a} mod ${p}`, ...sA.lines, '', `Bikash's key: A^b = ${A.r}^${b} mod ${p}`, ...sB.lines].join('\n');
+  dh = { A: A.r, B: B.r, sA: sA.r, sB: sB.r };
+  $('dmsg').className = 'msg ok';
+  $('dmsg').textContent = `Asha sends A = ${A.r}, Bikash sends B = ${B.r}. Both compute the shared key ${sA.r}${sA.r === sB.r ? '' : ' (mismatch!)'}.`;
+}
+
+function set(ids, vals) { ids.forEach((id, i) => { $(id).value = vals[i]; }); }
+function rsaReset() { set(['p', 'q', 'e', 'm'], [RSA_DEFAULT.p, RSA_DEFAULT.q, RSA_DEFAULT.e, RSA_DEFAULT.m]); rsaRun(); }
+function dhReset() { set(['dp', 'dg', 'da', 'db'], [DH_DEFAULT.p, DH_DEFAULT.g, DH_DEFAULT.a, DH_DEFAULT.b]); dhRun(); }
+$('bGen').onclick = rsaRun; $('bReset').onclick = rsaReset; $('dGo').onclick = dhRun; $('dReset').onclick = dhReset;
+for (const id of ['p', 'q', 'e', 'm']) $(id).addEventListener('keydown', ev => { if (ev.key === 'Enter') rsaRun(); });
+for (const id of ['dp', 'dg', 'da', 'db']) $(id).addEventListener('keydown', ev => { if (ev.key === 'Enter') dhRun(); });
+rsaReset(); dhReset();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const want = (got, exp, what) => { if (JSON.stringify(got) !== JSON.stringify(exp)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(exp)}`); };
+  const R = (p, q, e, m) => { set(['p', 'q', 'e', 'm'], [p, q, e, m]); rsaRun(); return rsa; };
+  const D = (p, g, a, b) => { set(['dp', 'dg', 'da', 'db'], [p, g, a, b]); dhRun(); return dh; };
+  want(R(5, 11, 3, 9), { n: 55, phi: 40, d: 27, c: 14, back: 9 }, 'notes example');
+  if (!$('decs').textContent.includes('36 × 16 mod 55 = 26')) throw new Error('decryption steps differ from the notes');
+  if (!$('euclid').textContent.includes('40 = 13 × 3 + 1')) throw new Error('Euclid step differs from the notes');
+  want(R(7, 13, 5, 10), { n: 91, phi: 72, d: 29, c: 82, back: 10 }, 'try');
+  want(R(61, 53, 17, 65), { n: 3233, phi: 3120, d: 2753, c: 2790, back: 65 }, 'lab numbers');
+  want(R(3, 11, 7, 5), { n: 33, phi: 20, d: 3, c: 14, back: 5 }, 'Q10');
+  // brute-force check of every message for a few keys
+  for (const [p, q, e] of [[5, 11, 3], [7, 13, 5], [11, 17, 7]]) for (let m = 0; m < p * q; m++) { R(p, q, e, m); if (rsa.back !== m) throw new Error(`roundtrip ${p},${q},${e},${m}`); }
+  if (R(5, 11, 5, 9) !== null || !/gcd\(5, 40\) = 5/.test($('rmsg').textContent)) throw new Error('e = 5 accepted');
+  if ($('encs').textContent) throw new Error('stale steps after error');
+  if (R(4, 11, 3, 9) !== null) throw new Error('p = 4 accepted');
+  if (R(5, 5, 3, 9) !== null) throw new Error('p = q accepted');
+  if (R(5, 11, 3, 60) !== null) throw new Error('m >= n accepted');
+  if (R(5, 11, 3, '') !== null) throw new Error('blank m accepted');
+  if (R(5, 11, 41, 9) !== null) throw new Error('e >= phi accepted');
+  want(D(23, 5, 6, 15), { A: 8, B: 19, sA: 2, sB: 2 }, 'DH notes example');
+  want(D(11, 2, 3, 4), { A: 8, B: 5, sA: 4, sB: 4 }, 'DH Q11');
+  if (D(22, 5, 6, 15) !== null) throw new Error('DH composite p accepted');
+  if (D(23, 25, 6, 15) !== null) throw new Error('DH g >= p accepted');
+  if (D(23, 5, 22, 15) !== null) throw new Error('DH a too large accepted');
+  rsaReset(); dhReset();
+};
+}
+</script>
+</body>
+</html>

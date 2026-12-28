@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy Feistel cipher, round by round</title>
+<meta name="description" content="Step through an 8-bit Feistel cipher that uses the first row of the DES S-box S1. Enter a plaintext and round keys, watch L and R change each round, then decrypt with the same code and the keys reversed.">
+<meta name="topic" content="2.4">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 300px minmax(0, 1fr) 340px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
+input[type=text] { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: 15px ui-monospace, monospace; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.row button { flex: 1 1 120px; }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg { display: flex; gap: 6px; margin-top: 6px; }
+.seg label { margin: 0; flex: 1; display: flex; gap: 6px; align-items: center; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; cursor: pointer; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.half { border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+.half .lab { font-size: 12px; color: var(--muted); }
+.half .val { font: 700 26px ui-monospace, monospace; letter-spacing: .1em; }
+.changed { background: var(--hl); transition: background 1s; }
+.calc:empty { display: none; }
+.calc { font: 14px/1.7 ui-monospace, monospace; background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin-top: 12px; white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; font: 13px ui-monospace, monospace; }
+th, td { text-align: center; padding: 4px 3px; border-bottom: 1px solid var(--line); }
+th { font-family: system-ui, sans-serif; color: var(--muted); font-weight: 600; }
+.wrap { overflow-x: auto; }
+.sbox td.on { background: var(--hl); font-weight: 700; outline: 2px solid var(--accent); }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 0; margin: 0; overflow-x: auto;
+  font: 13px/1.6 ui-monospace, monospace; }
+pre div { padding: 0 12px; white-space: pre-wrap; }
+pre div.on { background: var(--hl); }
+pre div.on::before { content: "▶ "; margin-left: -12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+@media (max-width: 899px) { .stage { order: -1; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Toy Feistel cipher</h1>
+  <p>An 8-bit block split into two 4-bit halves. Each round: new L = old R, new R = old L ⊕ S[R ⊕ K]. After the last round the halves swap. Same numbers as the notes, topic 2.4.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Input">
+    <h2>Input</h2>
+    <label for="plain">Block (8 bits, e.g. 1001 0110)</label>
+    <input type="text" id="plain" autocomplete="off" spellcheck="false">
+    <label for="keys">Round keys, 4 bits each, 1 to 8 keys</label>
+    <input type="text" id="keys" autocomplete="off" spellcheck="false">
+    <p class="hint">Enter keys in encryption order. Decrypt uses them reversed automatically.</p>
+    <div class="seg" role="radiogroup" aria-label="Direction">
+      <label><input type="radio" name="dir" value="enc" checked> Encrypt</label>
+      <label><input type="radio" name="dir" value="dec"> Decrypt</label>
+    </div>
+    <div class="row">
+      <button id="bStart" class="primary">Start</button>
+      <button id="bNext">Next round</button>
+    </div>
+    <div class="row">
+      <button id="bAll">Run all</button>
+      <button id="bUse">Decrypt output</button>
+    </div>
+    <div class="row"><button id="bReset">Reset to example</button></div>
+  </section>
+
+  <section class="panel stage" aria-label="Rounds">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="halves">
+      <div class="half" id="boxL"><div class="lab">L (left half)</div><div class="val" id="vL">----</div></div>
+      <div class="half" id="boxR"><div class="lab">R (right half)</div><div class="val" id="vR">----</div></div>
+    </div>
+    <div class="calc" id="calc" aria-label="This round's calculation"></div>
+    <hr>
+    <h2>Trace</h2>
+    <div class="wrap"><table><thead><tr><th>Round</th><th>Key</th><th>R ⊕ K</th><th>F = S[R ⊕ K]</th><th>New L</th><th>New R</th></tr></thead>
+      <tbody id="trace"></tbody></table></div>
+    <p class="hint" id="out"></p>
+  </section>
+
+  <section class="panel" aria-label="S-box and code">
+    <h2>S-box (DES S1, row 0)</h2>
+    <div class="wrap"><table class="sbox"><tbody id="sbox"></tbody></table></div>
+    <p class="hint">The looked-up cell is outlined and bold.</p>
+    <hr>
+    <h2>Python (as in the notes)</h2>
+    <pre id="code" aria-label="Python code"></pre>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const S = [14, 4, 13, 1, 2, 15, 11, 8, 3, 10, 6, 12, 5, 9, 0, 7];
+const DEFAULT = { plain: '10010110', keys: ['1011', '0110', '1101'] };
+const CODE = [
+  'def feistel(left, right, keys):',
+  '    for k in keys:',
+  '        left, right = right, left ^ F(right, k)   # F = S[right ^ k]',
+  '    return right, left        # final swap',
+];
+const $ = id => document.getElementById(id);
+const b4 = n => n.toString(2).padStart(4, '0');
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+let run = null; // { keys, L, R, i, rows, out, dir, input }
+
+// S-box table: two rows of 8 so it fits a phone
+(() => {
+  for (const half of [0, 8]) {
+    const tr1 = el('tr'), tr2 = el('tr');
+    tr1.append(el('th', 'in'));
+    tr2.append(el('th', 'S'));
+    for (let i = half; i < half + 8; i++) { tr1.append(el('th', String(i))); const td = el('td', String(S[i])); td.id = 's' + i; tr2.append(td); }
+    $('sbox').append(tr1, tr2);
+  }
+})();
+
+function showCode(line) {
+  $('code').textContent = '';
+  CODE.forEach((l, i) => $('code').append(el('div', l, i === line ? 'on' : '')));
+}
+function setMsg(text, kind = '') { $('msg').className = 'msg ' + kind; $('msg').textContent = text; }
+function flash(id) { const e = $(id); e.classList.remove('changed'); void e.offsetWidth; e.classList.add('changed'); setTimeout(() => e.classList.remove('changed'), 900); }
+function mark(i) { for (let j = 0; j < 16; j++) $('s' + j).classList.toggle('on', j === i); }
+const dir = () => document.querySelector('input[name=dir]:checked').value;
+
+function parse() {
+  const p = $('plain').value.replace(/\s+/g, ''), ks = $('keys').value.trim().split(/[\s,]+/).filter(Boolean);
+  const okP = /^[01]{8}$/.test(p), okK = ks.length >= 1 && ks.length <= 8 && ks.every(k => /^[01]{4}$/.test(k));
+  $('plain').setAttribute('aria-invalid', String(!okP));
+  $('keys').setAttribute('aria-invalid', String(!okK));
+  if (!okP) return { err: 'The block must be exactly 8 bits, only 0 and 1 (spaces allowed).' };
+  if (!okK) return { err: 'Give 1 to 8 round keys, each exactly 4 bits of 0 and 1, separated by spaces.' };
+  return { p, keys: ks.map(k => parseInt(k, 2)) };
+}
+
+function clearView() {
+  $('trace').textContent = ''; $('out').textContent = ''; $('calc').textContent = '';
+  $('vL').textContent = '----'; $('vR').textContent = '----'; mark(-1); showCode(-1);
+}
+
+function start() {
+  const r = parse();
+  clearView();
+  if (r.err) { run = null; setMsg(r.err, 'bad'); updateButtons(); return false; }
+  const d = dir(), keys = d === 'enc' ? r.keys : [...r.keys].reverse();
+  run = { keys, L: parseInt(r.p.slice(0, 4), 2), R: parseInt(r.p.slice(4), 2), i: 0, rows: [], out: null, dir: d, input: r.p };
+  $('vL').textContent = b4(run.L); $('vR').textContent = b4(run.R);
+  showCode(0);
+  setMsg(`${d === 'enc' ? 'Encrypting' : 'Decrypting'} ${r.p.slice(0, 4)} ${r.p.slice(4)} with keys ${keys.map(b4).join(', ')}${d === 'dec' ? ' (reversed)' : ''}. Predict round 1, then press Next round.`);
+  updateButtons();
+  return true;
+}
+
+function next() {
+  if (!run || run.out) return;
+  const k = run.keys[run.i], x = run.R ^ k, f = S[x], oldL = run.L;
+  run.L = run.R; run.R = oldL ^ f; run.i++;
+  run.rows.push([run.i, k, x, f, run.L, run.R]);
+  const tr = el('tr');
+  for (const [j, v] of [run.i, k, x, f, run.L, run.R].entries()) tr.append(el('td', j === 0 ? String(v) : b4(v)));
+  $('trace').append(tr);
+  mark(x); showCode(2);
+  $('calc').textContent = `Round ${run.i}: R ⊕ K = ${b4(run.L)} ⊕ ${b4(k)} = ${b4(x)} (${x})\nF = S[${x}] = ${f} = ${b4(f)}\nnew L = old R = ${b4(run.L)}\nnew R = old L ⊕ F = ${b4(oldL)} ⊕ ${b4(f)} = ${b4(run.R)}`;
+  $('vL').textContent = b4(run.L); $('vR').textContent = b4(run.R); flash('boxL'); flash('boxR');
+  if (run.i === run.keys.length) {
+    run.out = b4(run.R) + b4(run.L);
+    showCode(3);
+    const back = run.dir === 'dec' ? ' This is the plaintext if these keys were used to encrypt.' : '';
+    $('out').textContent = `Final swap: output = R L = ${run.out.slice(0, 4)} ${run.out.slice(4)}.`;
+    setMsg(`Done. ${run.dir === 'enc' ? 'Ciphertext' : 'Output'}: ${run.out.slice(0, 4)} ${run.out.slice(4)}.${back}`, 'ok');
+  } else setMsg(`Round ${run.i} done. Predict round ${run.i + 1}.`);
+  updateButtons();
+}
+
+// Always restart from the boxes, so edits made during an unfinished run are never ignored.
+function runAll() { if (!start()) return; while (run && !run.out) next(); }
+
+function useOutput() {
+  if (!run || !run.out) return;
+  const d = run.dir === 'enc' ? 'dec' : 'enc';
+  $('plain').value = run.out.slice(0, 4) + ' ' + run.out.slice(4);
+  document.querySelector(`input[name=dir][value=${d}]`).checked = true;
+  start();
+}
+
+function updateButtons() {
+  $('bNext').disabled = !run || !!run.out;
+  $('bUse').disabled = !run || !run.out;
+  $('bUse').textContent = run && run.dir === 'dec' ? 'Encrypt output' : 'Decrypt output';
+}
+
+function reset() {
+  $('plain').value = DEFAULT.plain.slice(0, 4) + ' ' + DEFAULT.plain.slice(4);
+  $('keys').value = DEFAULT.keys.join(' ');
+  document.querySelector('input[name=dir][value=enc]').checked = true;
+  start();
+}
+
+$('bStart').onclick = start; $('bNext').onclick = next; $('bAll').onclick = runAll;
+$('bUse').onclick = useOutput; $('bReset').onclick = reset;
+for (const id of ['plain', 'keys']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+for (const r of document.querySelectorAll('input[name=dir]')) r.addEventListener('change', start);
+for (const id of ['plain', 'keys']) $(id).addEventListener('input', () => { clearView(); run = null; updateButtons(); setMsg('Input changed: press Start or Run all.'); });
+reset();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const want = (got, exp, what) => { if (JSON.stringify(got) !== JSON.stringify(exp)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(exp)}`); };
+  const go = (p, k, d) => { $('plain').value = p; $('keys').value = k; document.querySelector(`input[name=dir][value=${d}]`).checked = true; runAll(); };
+  const rows = () => run.rows.map(r => r.slice(1).map(b4));
+  reset(); next();                                       // notes example, round 1
+  want([b4(run.L), b4(run.R)], ['0110', '0000'], 'round 1');
+  runAll(); want(run.out, '11101101', 'example ciphertext');
+  want(rows(), [['1011', '1101', '1001', '0110', '0000'], ['0110', '0110', '1011', '0000', '1101'], ['1101', '0000', '1110', '1101', '1110']], 'encrypt trace');
+  useOutput(); runAll();                                 // decrypt table in the notes
+  want(rows(), [['1101', '0000', '1110', '1101', '0000'], ['0110', '0110', '1011', '0000', '0110'], ['1011', '1101', '1001', '0110', '1001']], 'decrypt trace');
+  want(run.out, '10010110', 'decrypts to plaintext');
+  go('0011 1100', '0101 1110', 'enc'); want(run.out, '01001001', 'try answer');
+  reset(); $('plain').value = '0011 1100'; $('keys').value = '0101 1110';   // typed over an unfinished run
+  $('bAll').click(); want(run.out, '01001001', 'Run all uses the boxes');
+  reset(); next(); $('keys').value = '1011 0111 1101'; $('keys').dispatchEvent(new Event('input'));
+  if (run !== null || !$('bNext').disabled || $('trace').children.length) throw new Error('edit mid-run did not stop the old run');
+  $('bAll').click(); if (run.out === '11101101') throw new Error('K2 edit ignored');
+  go('1001 0110', '1011 0111 1101', 'enc'); const c = run.out; // callout: change K2
+  useOutput(); runAll(); want(run.out, '10010110', 'K2 = 0111 still decrypts');
+  if (c === '11101101') throw new Error('changing K2 did not change the ciphertext');
+  go('1001 011', '1011', 'enc'); if (run !== null || !/exactly 8 bits/.test($('msg').textContent)) throw new Error('7-bit block accepted');
+  if ($('trace').children.length) throw new Error('stale trace after bad input');
+  go('1001 0110', '1011 012', 'enc'); if (run !== null) throw new Error('bad key accepted');
+  go('1001 0110', '', 'enc'); if (run !== null) throw new Error('empty keys accepted');
+  go('1001 0110', '<b>1</b>', 'enc'); if (run !== null || $('msg').querySelector('b')) throw new Error('markup accepted');
+  reset();
+};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{
+  "unit": 2,
+  "verdict": "FAIL",
+  "score": 8.4,
+  "criteria": {"accuracy": 8, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0 (cryptography 41.0.7, and again with cryptography 51.0.1 in a clean venv). Planting wrong values in a copy of the notes made it fail (exit 1) for 24 of 27 plants: Feistel ciphertext, RSA try d, brute-force years, signature check 7^3 mod 55, Vigenere try, DH Q11 key, AES avalanche bit count, Q2 KHOS, 8!, O count, S1 lookup, 4950 keys, AES MixColumns state, round-1 MixColumns byte, 26!, 2^88, 2^72, 1.1e19 years, DES test vector, Feistel plaintext, 7.2e16, GCM tag length, MixColumns try 4d. Not caught: 'nearly a billion times the age of the universe', 'about 617 decimal digits', and the historical '56 hours'. Independently recomputed: frequency-example letter counts (O 12, next highest 5), FIPS-197 C.1 round-1 states and ciphertext, DES vector 85E813540F0AB405, ECB/GCM outputs, SHA-256 prefixes and RFC 4231 HMAC, all RSA/DH hand steps (examples, try, Q7, Q10, Q11), Feistel encrypt/decrypt tables and try, columnar ZEBRAS/CAT, Vigenere LEMON/KEY, OTP EQNVZ/LATER and bit XORs, 26!, brute-force times. interactive.py check: 3 pages ok. Drove each page with headless Chrome against a Python reference: 300 random Caesar/Vigenere cases (with spaces and punctuation, both directions), 300 random Feistel block/key-list cases (1-8 keys, encrypt then 'Decrypt output'), 300 random RSA key/message cases (primes up to 1000) and 300 random Diffie-Hellman cases: 0 mismatches, no script errors; bad input clears stale output, fast 'Next round' clicking stops at the last round, each callout task works as the notes describe.",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "2.5 'The state and the rounds', paragraph after the four steps ('The last round leaves out MixColumns: at the very end, a mixing step without a key adds no security...'); Answers 2.5 check Q2 ('A final MixColumns has no key after it, so anyone could undo it'); Q9 model answer last sentence ('because a keyless step at the end adds no security')",
+      "problem": "The reason given is false. In the round order the notes themselves teach (SubBytes, ShiftRows, MixColumns, AddRoundKey, Figure 2.8), a MixColumns in the last round would NOT be the last step: AddRoundKey comes after it, so it would have a key after it. The real reason it adds nothing is that MixColumns is linear and has no key, so it can be moved past the final AddRoundKey (MC(x) XOR K = MC(x XOR MC^-1(K))) and then stripped off by anyone. A student who repeats 'it has no key after it' in an exam states something the round structure contradicts.",
+      "fix": "In the body replace the sentence with: 'The last round leaves out MixColumns. MixColumns is linear and uses no key, so in the last round it could be moved past the final AddRoundKey (by changing that round key) and then undone by anyone; it would add no security. Leaving it out also lets decryption be written in the same order as encryption.' Change the 2.5 check Q2 answer and the last sentence of the Q9 model answer to the same reason."
+    },
+    {
+      "severity": "major",
+      "location": "Several places: 'non-linear' (2.4 'Inside DES' step 3, 2.5 SubBytes, 2.5 check Q1 and its answer, Q9 marking points); 'chosen or known plaintexts' (2.4 'Why DES was retired'); 'a generator' (2.6 Diffie-Hellman definition); 'Euler's theorem' (2.6 RSA); 'mirror site' (Answers 2.7 check Q1); 'OAEP' / PSS padding (2.6, 2.7 code)",
+      "problem": "options.style_notes requires every technical term to be defined before use, for second-language readers. These terms are used, some of them in check questions and model answers, but never explained. 'Non-linear' matters most: the notes call the S-box 'the main source of confusion' because it is non-linear, but never say what that means.",
+      "fix": "Add one plain sentence at first use of each: 'A step is linear if it can be written using only XOR (and fixed bit moves); such steps can be undone by solving equations. A non-linear step, such as an S-box lookup, cannot, which is why it gives confusion.' 'In a known-plaintext attack Eve has pairs of plaintext and ciphertext; in a chosen-plaintext attack she can choose the plaintexts that get encrypted.' 'A generator g is a number whose powers mod p produce every value from 1 to p - 1.' For Euler's theorem, say 'a result from number theory (not needed for the exam)' or drop the name. Replace 'mirror site' with 'a copy of the installer on another download site'. Gloss OAEP and PSS as 'standard random padding schemes for encryption and signatures'."
+    },
+    {
+      "severity": "minor",
+      "location": "2.7 'Digital signatures' definition",
+      "problem": "Pfleeger, the main text for this syllabus, lists the properties of a digital signature as unforgeable, authentic, not alterable and not reusable. The notes replace 'not reusable' with non-repudiation, so a student asked for 'the properties of a digital signature (Pfleeger)' misses one.",
+      "fix": "Add '**not reusable** (a signature on one message cannot be moved to another message)' to the list and keep non-repudiation as the result of these properties. Update the Q14 model answer to match."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q14 model answer, second paragraph ('attackers inserted code into the build process before the update was signed')",
+      "problem": "The build-process detail is not taught in the Unit 2 body or in Unit 1. Unit 1 only says 'code inserted into a digitally signed update'. The style rule says model answers use only facts taught in the body.",
+      "fix": "Add one sentence in 2.7 after the digital-signature example: 'In the SolarWinds attack (Unit 1) the malicious code was added inside the company's build system before signing, so the update carried a valid signature.' Or reword the model answer to use only Unit 1's wording."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q15 model answer ('prints a QR code of the signature')",
+      "problem": "QR codes on signed documents are not taught anywhere in the unit (another fact that is not in the body). This is harmless but breaks the style rule.",
+      "fix": "Write 'prints the signature on the marksheet (for example as a code the employer can scan)' or drop the QR detail."
+    },
+    {
+      "severity": "minor",
+      "location": "2.4 'Checking DES with a test vector' code",
+      "problem": "Newer versions of the `cryptography` package (checked with 51.0.1) print two CryptographyDeprecationWarning lines for this code: TripleDES has moved to cryptography.hazmat.decrepit, and 8-byte single-DES keys are deprecated. Students on a current install see warnings that the notes do not show, and the code will stop working when the old path is removed.",
+      "fix": "Import TripleDES from cryptography.hazmat.decrepit.ciphers.algorithms and pass key * 3 (24 bytes). Add one sentence: 'Using the same 8-byte key three times makes 3DES equal to single DES.' Re-run verify."
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-02.verify.py",
+      "problem": "Two stated numbers are not checked: 'nearly a billion times the age of the universe' (2.3 example, step 2) and 'about 617 decimal digits' (2.6). A wrong value planted in either still passed.",
+      "fix": "Read both from the notes and assert them: 2**128/1e12/seconds-per-year/1.38e10 is about 7.8e8, and len(str(2**2047)) == 617."
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/feistel-toy.html, 'Python (as in the notes)' panel",
+      "problem": "At desktop width the code panel cuts off line 3 ('left ^ F(' ...) so the explanatory comment '# F = S[right ^ k]' is hidden unless the student scrolls the panel sideways.",
+      "fix": "Put the comment on its own line above the loop body, or let `pre div` wrap (white-space: pre-wrap)."
+    }
+  ],
+  "strengths": [
+    "Every number checked is correct, including the FIPS-197 round-1 states, the DES test vector, the RFC 4231 HMAC and all of the hand RSA, DH and Feistel working.",
+    "The verify script is unusually thorough: it runs every code block and caught 24 of 27 planted errors.",
+    "All three interactive pages matched an independent Python reference on 1,200 random cases with no mismatch."
+  ]
+}

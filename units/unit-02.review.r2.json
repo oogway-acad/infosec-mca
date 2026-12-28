@@ -1,0 +1,57 @@
+{
+  "unit": 2,
+  "verdict": "FAIL",
+  "score": 8.5,
+  "criteria": {
+    "accuracy": 8,
+    "coverage": 9,
+    "clarity": 9,
+    "active_learning": 9,
+    "examples_visuals": 7,
+    "exam_readiness": 9
+  },
+  "verify_script": "exit 0. check_unit.py: 0 errors, 0 warnings, 134% of word budget, 11 [verify] markers. Planted 24 wrong values in a copy of the notes (real files untouched): 18 caught, including both r1 gaps ('nearly a billion' -> million, 617 -> 620 digits), RSA try d, Vigenere try, 8!, 6!, avalanche 62, 343 = 6 x 55 + 13, 4096 = 372 x 11 + 4, GCM 29 bytes and 16-byte tag, column order, 14^27 mod 55, 02 . db = ad, MixColumns try 4d, and S1 row 1. Not caught: two entries swapped in S1 row 2 (rows 1-3 are only checked to be permutations, not against real DES S1), 'So $A = 8$' in the DH example, 'Five squarings', and the facts 56 hours, 2^47, 2^57, '10, 12 or 14 rounds' and 'one or two bits' (facts, not computed). Independently rechecked by hand: frequency example, Caesar/Vigenere/OTP (HELLO/XMCKL/EQNVZ, TQURI -> LATER) and XOR bytes, ZEBRAS and CAT columnar, all Feistel example/decrypt/try rows, DES S1 rows 0-3 and the 011011 lookup, DES vector 85E813540F0AB405, FIPS-197 C.1 round-1 states, the GF(2^8) products and the MixColumns try (8e, 4d), RSA example and square-and-multiply trace, RSA try (d = 29, c = 82), Q7, Q10 (d = 3, c = 14), DH example (8, 19, 2) and Q11 (8, 5, 4), signature 13^27 mod 55 = 7, brute-force times (2.3 years, 1.1e19 years, ratio about 7.8e8). interactive.py check: 3 pages ok. Drove each page in headless Chrome against an independent JS reference: classical-ciphers 300 random Caesar/Vigenere cases (mixed case, spaces, punctuation, both directions) 0 mismatches; rsa-toy 300 random RSA cases (93 valid, 207 correctly refused for gcd != 1) and 300 random DH cases, 0 mismatches; feistel-toy 300 random cases, 1 mismatch, which exposed the stale-run bug below (reproduced deliberately three ways). Callout tasks: Caesar DWWDFN, Vigenere LXFOPVEFRNHR, RSA e = 5 refusal and DH key 2 all as the notes say. r1 issues: all eight fixed (AES last-round reason in body, check answer and Q9; non-linear, known/chosen plaintext, generator, Euler, mirror site, OAEP/PSS glossed; 'not reusable' added; SolarWinds build-system sentence added to 2.7; QR removed; DES code uses decrepit TripleDES with key * 3; 'billion' and 617 now checked; Feistel code panel now wraps).",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "interactive/feistel-toy.html, runAll() ('if (!run || run.out) { if (!start()) return; }') and next()",
+      "problem": "Run all and Next round ignore what is typed in the Block and Round keys boxes while a run is unfinished. The page calls reset() on load, which leaves the example run unfinished, so a student who opens the page, types the 'Your turn' input (0011 1100, keys 0101 1110) and presses Run all is told 'Done. Ciphertext: 1110 1101' (the example's answer, not 0100 1001). If they then press Decrypt output, start() reads the new keys and the page prints 'Output: 1100 1100', which suggests Feistel decryption fails. Editing K2 to 0111 mid-run (the callout's last task) and pressing Next round or Run all also runs with the old keys. Reproduced on a fresh page in headless Chrome; selfTest misses it because it always sets the fields and the previous run is finished.",
+      "fix": "Make Run all always start a fresh run from the boxes: 'function runAll() { if (!start()) return; while (run && !run.out) next(); }'. Also restart on edit: add an 'input' listener on #plain and #keys that calls clearView(), sets run = null, calls updateButtons() and sets the message 'Input changed: press Start or Run all.' Add a selfTest case: reset(); set the fields to '0011 1100' / '0101 1110' without calling go(); click #bAll; expect run.out === '01001001'."
+    },
+    {
+      "severity": "minor",
+      "location": "2.3 'Stream and block ciphers' table, row 'Insertions or changes' (block cipher column: 'Harder to tamper without detection')",
+      "problem": "A block cipher on its own detects nothing; 2.5 shows ECB blocks can be compared and replayed, and says integrity needs GCM's tag. A student can take from this row that block encryption detects tampering. Pfleeger's point is only that an inserted symbol garbles the whole block ('immunity to insertion').",
+      "fix": "Write the block cell as 'An inserted symbol garbles the whole block, so it is easy to notice' and add one sentence under the table: 'Neither type proves the data is unchanged; that needs a MAC or an authenticated mode such as GCM (2.5, 2.7).'"
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-02.verify.py, S1 table check ('all(sorted(r) == list(range(16)) for r in s1)'); DH example step 1 ('So $A = 8$'); RSA code note ('Five squarings and four multiplications')",
+      "problem": "Rows 1 to 3 of DES S1 are only checked to be permutations of 0-15, so two swapped entries (tested: row 2 '14 | 8' -> '8 | 14') pass. 'So $A = 8$' and 'Five squarings' can also be changed without verify failing.",
+      "fix": "Assert the four S1 rows equal the FIPS 46-3 values typed once in the script (row 0 is already the toy S-box). Read 'So \\$A = (\\d+)\\$' and assert pow(5, 6, 23). Read the squaring and multiplication counts and assert len(bin(27)) - 2 squarings and bin(27).count('1') - 1 multiplications for the code's loop (or reword to the hand method's 4 and 3)."
+    },
+    {
+      "severity": "minor",
+      "location": "2.4 'Why DES was retired' first sentences; 2.4 'Checking DES with a test vector' code ('modes.ECB()'); 2.4 definition ('FIPS 46'), 2.4 and 2.5 ('NIST')",
+      "problem": "'chosen' and 'known plaintexts' are used one sentence before they are defined; ECB appears in the DES code before 2.5 explains it; FIPS and NIST are never expanded. Small breaches of the 'define before use' style rule for second-language readers.",
+      "fix": "Move the known/chosen-plaintext sentence before 'Differential cryptanalysis...'. Add a comment on the DES code line: '# ECB: encrypt one block on its own (explained in 2.5)'. Expand once: 'Federal Information Processing Standard (FIPS) 46' and 'National Institute of Standards and Technology (NIST)'."
+    },
+    {
+      "severity": "minor",
+      "location": "2.4 'Checking DES with a test vector' paragraph",
+      "problem": "The same fact is stated twice in a row: '3DES with all three keys equal *is* DES, as explained below. Using the same 8-byte key three times (a 24-byte key) makes 3DES equal to single DES.'",
+      "fix": "Keep one sentence: 'Using the same 8-byte key three times (a 24-byte key) makes 3DES equal to single DES, as explained below.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, 2.3 check Q3 ('A patent also publishes the design, so it is not even secret.')",
+      "problem": "That patents publish the design is not taught in the unit body (patents come in Unit 6), so the answer uses a fact outside the body, against the style rule.",
+      "fix": "Either add to 2.3's misconception callout 'A patent is a public document, so a patented algorithm is not secret anyway' or drop the sentence from the answer."
+    }
+  ],
+  "strengths": [
+    "Every number and security fact checked is correct (FIPS-197 round 1, DES vector and S1, RFC 4231 HMAC, Deep Crack, meet-in-the-middle 2^57, NIST 3DES status, Pfleeger's Shannon characteristics and signature properties).",
+    "All eight round-1 issues are properly fixed, including the AES last-round reason in all three places.",
+    "classical-ciphers and rsa-toy matched an independent reference on 900 random cases with correct refusals and no stale output."
+  ]
+}

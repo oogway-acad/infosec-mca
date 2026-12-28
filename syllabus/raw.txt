@@ -1,0 +1,51 @@
+===== infosec-1.png, infosec-2.png (photos, transcribed by eye) =====
+MCA 154 Information Security & Ethics
+
+| Teaching Schedule (Hours/Week) | | | Examination Scheme | | | | |
+| Theory | Tutorial | Practical | Internal Theory | Internal Practical | Final Theory | Final Practical | Total |
+| 3 | 1 | 2 | 20 | 20 | 60 | - | 100 |
+
+Course Objective:
+The aim of this course is to provide attendees with a thorough understanding of the issues associated with the design, provision and management of security services for modern communication and information systems. Moreover, this course aims to provide the concepts, properties, and functions of computer/information systems security and controls.
+
+1. Introduction [3 Hrs]
+The Security Problem in Computing: The meaning of computer Security, Computer Criminals, Methods of Defense, Elements in Computer Security. Threats in Information Technology, difference between IInformation Security and Network Security.
+
+2. Cryptography [10 Hrs]
+Elementary Cryptography: Substitution Ciphers, Transpositions, Making "Good" Encryption algorithms, The Data Encryption Standard, The AES Encryption Algorithms, Public Key Encryptions, Uses of Encryption.
+
+3. Program Security: [10 Hrs]
+Secure Programs, Nonmalicious Program Errors, viruses and other malicious code, Targeted Malicious code, controls Against Program Threats, Protection in General-Purpose operating system protected objects and methods of protection memory and addmens.protection, File protection Mechanisms, User Authentication Designing Trusted O.S: Security polices, models of security, trusted O.S design, Assurance in trusted O.S. Implementation examples.
+
+4. Database Security [5 Hrs]
+Data base Security: Security requirements, Reliability and integrity, Sensitive data, Inference, multilevel database, proposals for multilevel security.
+Security in Network: Threats in Network, Network Security Controls, Firewalls, Intrusion Detection Systems, Secure E-Mail.
+
+5. Security in Networks [8 Hrs]
+Threats in Network, Network Security Controls, Firewalls, Intrusion Detection Systems, Secure E-Mail. Security Protocols: - TCP/IP Model, OSI model, security at the Application Layer- PGP and S/MIME, Security at Transport Layer- SSL and TLS, Security at Network Layer-IPSec.
+
+6. Administered Security [5 Hrs]
+Administering Security: Security Planning, Risk Analysis, Organizational Security policies, Physical Security. Legal Privacy and Ethical Issues in Computer Security: Protecting Programs and data, Information and the law, Rights of Employees and Employers, Software failures, Computer Crime.
+
+7. Legal and Ethical Issues [4 Hrs]
+7.1. Protection of data and Information Laws        (highlighted in the original)
+7.2. Types of Ethical Issues: Personal Privacy, Access Right   (highlighted in the original)
+     Harmful Actions, Patents, Copyright, Trade Secrets, Liability, Piracy, Access Costs, Data Gathering
+
+Lab:
+1. Block Cipher such as Feistel, DES or AES
+2. Public Key Cryptography (RSA)
+3. Conventional Cryptography
+4. Authentication Methods such as password or Kerberos.
+5. Software Flaw Frauding tools such as flaw finders, ITS, PScan, RATS
+6. Analysis of Network port scanner tool such as NMAP
+7. Analysis of Sniffer program such as Ethernet
+8. Transport Security using firewall
+9. Application level security such as email by using PHP
+10. Implementation of IDS
+
+References:
+1. Mark Stamp, "Information security Principles and Practice" Wiley
+2. Charles P. Pfleeger, "Security in Computing", Pearson Education
+3. Michael E. Whitman and Herbert J. Mattord, Principles of Information Security, Thomson/Course Technology, ISBN 0-619-21625-5, Fourth Edition, 2012
+4. Computer Security: Art and Science, Matt Bishop, Addison-Wesley

@@ -1,0 +1,68 @@
+{
+  "unit": 1,
+  "verdict": "PASS",
+  "score": 8.7,
+  "criteria": {"accuracy": 9, "coverage": 9, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0. I rechecked these myself: SHA-256 of both marks strings with sha256sum (87918190a6d59f63..., 56031be30cde2b06... match); 1.3 example (HTTPS only: min 2 password; +strong: 40/60/4/6/8, min 4 phishing; all six: 60/60/26/50/30, min 26 phishing); 1.3 try (40/60/10/50/30, min 10 phishing). I planted 21 wrong values in a copy of the notes: every starting effort, bonus, step sum, minimum, try answer, Q11 figure and hash digit made verify exit 1. These still exit 0: the label in step 1 '(password)' changed to '(Wi-Fi)', and 'so the attacker phishes' changed to 'sniffs Wi-Fi' in the try answer. interactive.py check 1: ok, and the desktop and phone screenshots are clean. I also drove the page myself: both callout predictions shown (password 2 h, then phishing 4 h); all 256 control combinations match an independent Python reference (0 mismatches); keyboard Space toggles a control; 1.5, 0 and 1e2 are rejected and 999 is accepted; the dark-mode mid-run state is readable. check_unit: 0 errors, length 159% of target.",
+  "issues": [
+    {
+      "severity": "major",
+      "location": "Big picture ('WannaCry ransomware'); 1.1 example 'sniff the hostel Wi-Fi', 'phish a staff member'; 1.1 Answers item 3 'install malware'; 1.2 table 'Ransomware gangs' and Colonial example; 1.3 table 'Phishing training', 'antivirus (finds known malware)'",
+      "problem": "The style note says every technical term is defined before use, but four central terms are used long before they are defined. Ransomware, phishing and malware are used from the Big picture through 1.3 and only defined in the 1.5 callout. 'Sniff/sniffing' is never defined anywhere, though it is one of the five entry points in the running example and appears in the 1.5 and 1.6 tables. Phishing and sniffing carry the 1.1/1.3 worked examples and the interactive page, so a second-language reader meets them undefined.",
+      "fix": "Give a short gloss in brackets at first use, and keep the full 1.5 callout. Big picture: 'WannaCry ransomware (malware, that is harmful software, which locks files and demands payment)'. 1.1 example: 'sniff the hostel Wi-Fi (capture other users' network traffic and read it), 3; phish a staff member (trick them with a fake message into giving their password), 4'. Also add 'Sniffing' as a sentence in the 1.5 definition callout."
+    },
+    {
+      "severity": "minor",
+      "location": "1.5 table row 'Fabrication | Integrity (authenticity)'; Q9(b) and Q12 model answers",
+      "problem": "'Authenticity' is never defined, yet model answers use it as the goal fabrication breaks. Earlier rounds removed authentication and non-repudiation from 1.4, so the word now has no anchor.",
+      "fix": "Add under the table: 'Authenticity is the part of integrity that means data really comes from who it claims to come from; a forged message breaks it.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Q12 model answer, 'Recommended controls' (Deter and Deflect)",
+      "problem": "Two points are weak or not taught. 'Account lockout' does not deter an email-attachment ransomware attack, because no password is guessed. A policy that staff report suspicious emails is detection, not deterrence. 'Not advertising its systems' as deflect is not taught in the body and is not deflection as defined: making another target more attractive.",
+      "fix": "Deter: 'a warning banner and a clear rule that running unknown attachments is a disciplinary offence; visible monitoring'. Move 'staff report suspicious emails' to Detect. Deflect: 'a honeypot is possible but rarely practical for a small cooperative, so little can be done here.'"
+    },
+    {
+      "severity": "minor",
+      "location": "Q7 model answer 'Backups and spare capacity protect it'; Q9(c) 'spare server capacity'",
+      "problem": "Spare capacity as an availability control is never taught in the body (style note: model answers use only facts taught in the body).",
+      "fix": "Add 'spare server capacity' to an availability example in 1.1 (e.g. after 'a crashed results site breaks availability': 'backups and spare server capacity protect it'), or drop it from the two answers."
+    },
+    {
+      "severity": "minor",
+      "location": "1.1 definition '(Pfleeger's main three)' and 'Pfleeger uses a picture'",
+      "problem": "Pfleeger is cited from the first definition onward, but the notes never say who Pfleeger is. Students reading before class will not know it is the main textbook.",
+      "fix": "At first mention write 'Pfleeger (author of Security in Computing, the main textbook for this course)'."
+    },
+    {
+      "severity": "minor",
+      "location": "1.3 table, Software row 'Lockout'",
+      "problem": "'Lockout' is not explained in the body; only the Q10 model answer explains it ('account lockout after repeated wrong passwords').",
+      "fix": "Write 'Account lockout (the account is blocked after several wrong passwords)'."
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-01.verify.py, 1.3 step 1 and try answer",
+      "problem": "Two values in the text are not checked: the entry-point name in 'the minimum is still 2 (password)' and 'so the attacker phishes a staff member' in the try answer. Planting a wrong name in either still exits 0.",
+      "fix": "Change the step-1 regex to capture the name: r'the minimum is still (\\d+) \\((\\w+)\\)' and assert it equals min(e, key=e.get) mapped to 'password'. Add assert 'so the attacker phishes a staff member' in md."
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/weakest-link.html, Effort breakdown table header",
+      "problem": "At 1200 px wide, 'Hours' wraps to 'Hou / rs', because body sets overflow-wrap: anywhere and the column is narrow.",
+      "fix": "Add 'th { overflow-wrap: normal; white-space: nowrap; }' to the CSS."
+    },
+    {
+      "severity": "minor",
+      "location": "Whole unit (check_unit length 159%)",
+      "problem": "The style note asks for about 130-150% of the word budget; the unit is 159%, just under the 160% hard limit. Any later addition will break lint.",
+      "fix": "Trim about 250 words of prose, not examples or code: for example shorten the Q8 and Q11 model answers, which repeat body text, toward their 250/500-word targets."
+    }
+  ],
+  "r1_followup": "All 12 round-1 issues are fixed. Critical 1.3 Check Q3 now tests periodic review plus easiest penetration, and the answer is correct. Verify now reads every figure from the notes. The hash caveat is in the 1.4 body, Answer 1.4.3 and Q7. Two-factor, botnet, worm, backdoor, digitally signed, IDS, spoofing, segmentation, VPN and port 3389 are now glossed. A four-row conditions table was added. Separation of duties, blocking .exe attachments, antivirus and logs are now in the body. 'Look completely different' is fixed. The asset list matches 1.4. The 1.6 step 3 wording is fixed. The page comment, detect text and callout are fixed. Idioms are removed. Q11 now has a real evaluation part.",
+  "strengths": [
+    "Pfleeger's definitions are accurate and close to the book: vulnerability/threat/attack/control and the wall picture, C-I-A, easiest penetration, the four criminals, MOM, the five methods, the five kinds of control, the four effectiveness conditions, adequate protection and the four threat classes. Incident facts check out: WannaCry May 2017 used a flaw patched in March; SolarWinds 2020 signed update; Colonial Pipeline May 2021, DarkSide, a legacy VPN account without MFA per the CEO's Senate testimony; the xz utils 2024 backdoor was planted over about two years and caught through slower SSH logins; Gorkha 2015. The NIC Asia 2017 claim correctly carries [verify].",
+    "The results-portal effort model ties 1.1, 1.3, the try, Q11 and the interactive page together, and all 256 page states agree with an independent reference."
+  ]
+}

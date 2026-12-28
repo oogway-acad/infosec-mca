@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethics scorecard: consequences and rules</title>
+<meta name="description" content="Score each option of an ethical case for every stakeholder and mark the rules it breaks. See which option consequence-based reasoning picks, which rule-based reasoning picks, and whether they agree. Two cases from the notes: lab monitoring and the quiet fix.">
+<meta name="topic" content="7.2">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 300px minmax(0, 1fr) 320px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+.panel h3 { font-size: 14px; margin: 14px 0 6px; }
+label { font-size: 13px; color: var(--muted); }
+input[type=number] { width: 52px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+input[type=checkbox] { width: 18px; height: 18px; }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cases { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.cases button { flex: 1 1 120px; }
+.facts { font-size: 14px; margin: 0 0 8px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.rules { margin: 0; padding-left: 20px; font-size: 13px; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.n, th.n { text-align: center; }
+th, td.total { overflow-wrap: normal; white-space: nowrap; }
+.tags { display: block; }
+td.total { font: 600 14px ui-monospace, monospace; text-align: right; }
+tr.best td.total { color: var(--ok); }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 4px; }
+.tag.c { background: var(--accent-soft); color: var(--accent); }
+.tag.r { background: var(--ok-soft); color: var(--ok); }
+.verdicts { display: grid; gap: 8px; margin-top: 14px; }
+.verdicts div { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin: 0; white-space: pre-wrap;
+  font: 13px/1.6 ui-monospace, monospace; }
+.log { max-height: 200px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ethics scorecard</h1>
+  <p>Score each option from -5 (great harm) to +5 (great benefit) for every stakeholder, and tick the rules it breaks. Consequence-based reasoning picks the highest total; rule-based reasoning picks options that break no rule. (Scores are judgments, as in the notes.)</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Case">
+    <h2>Case</h2>
+    <div class="cases" id="caseBtns" role="group" aria-label="Choose a case"></div>
+    <p class="facts" id="facts"></p>
+    <hr>
+    <h2>Rules (step 5)</h2>
+    <ol class="rules" id="ruleList"></ol>
+    <hr>
+    <button id="bReset" style="width:100%">Reset this case</button>
+  </section>
+
+  <section class="panel stage" aria-label="Scorecard">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <h3>Step 4: consequences</h3>
+    <div class="scroll"><table id="scoreTbl"></table></div>
+    <p class="hint">Whole numbers from -5 to 5. Change a box and press Enter or leave it. Nothing is calculated while a box is invalid.</p>
+    <h3>Step 5: rules broken (tick = breaks)</h3>
+    <div class="scroll"><table id="ruleTbl"></table></div>
+    <div class="verdicts" id="verdicts"></div>
+  </section>
+
+  <section class="panel" aria-label="Calculation">
+    <h2>Calculation</h2>
+    <pre id="calc"></pre>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const RULES = [
+  { id: 'R1', text: 'Respect privacy: collect personal data only with notice and consent' },
+  { id: 'R2', text: 'Be honest: no secret or deceptive action' },
+  { id: 'R3', text: 'Avoid harm' },
+  { id: 'R4', text: 'Duty of care: protect the systems and people you are responsible for' },
+];
+// Same numbers as the notes (7.2 example and try); unit-07.verify.py checks they match.
+const CASES = [
+  { id: 'lab', name: 'Lab monitoring', stakeholders: ['College', 'Students', 'IT staff'],
+    facts: 'Someone attacks the college network from the lab. The administrator has three options.',
+    options: [
+      { id: 'A', name: 'Secret keylogger', scores: [4, -5, -2], breaks: ['R1', 'R2', 'R3'] },
+      { id: 'B', name: 'Announced web logging', scores: [3, -1, 1], breaks: [] },
+      { id: 'C', name: 'Do nothing', scores: [-3, 1, 0], breaks: ['R4'] },
+    ] },
+  { id: 'fix', name: 'Quiet fix', stakeholders: ['Company', 'Customers', 'Staff'],
+    facts: "A misconfigured server exposed 2,000 customers' phone numbers and addresses for a week. The developer has two options.",
+    options: [
+      { id: 'D', name: 'Fix quietly', scores: [3, -2, 1], breaks: ['R2', 'R4'] },
+      { id: 'E', name: 'Fix and notify', scores: [-2, 3, -1], breaks: [] },
+    ] },
+];
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const sign = n => (n > 0 ? '+' : '') + n;
+let cur = CASES[0], last = null;
+
+for (const r of RULES) $('ruleList').append(el('li', '', `${r.id}: ${r.text}`));
+for (const c of CASES) {
+  const b = el('button', '', c.name); b.id = 'case_' + c.id;
+  b.addEventListener('click', () => { load(c); log('case: ' + c.name); });
+  $('caseBtns').append(b);
+}
+
+function log(text) { $('log').prepend(el('li', '', text)); }
+
+function load(c) {
+  cur = c;
+  for (const x of CASES) $('case_' + x.id).setAttribute('aria-pressed', String(x === c));
+  $('facts').textContent = c.facts;
+  const st = $('scoreTbl'), rt = $('ruleTbl');
+  st.textContent = ''; rt.textContent = '';
+  let hr = el('tr'); hr.append(el('th', '', 'Option'));
+  for (const s of c.stakeholders) hr.append(el('th', 'n', s));
+  hr.append(el('th', 'n', 'Total')); st.append(el('thead')); st.tHead.append(hr);
+  const sb = el('tbody'); st.append(sb);
+  hr = el('tr'); hr.append(el('th', '', 'Option'));
+  for (const r of RULES) hr.append(el('th', 'n', r.id));
+  rt.append(el('thead')); rt.tHead.append(hr);
+  const rb = el('tbody'); rt.append(rb);
+  for (const o of c.options) {
+    const tr = el('tr'); tr.id = 'row_' + o.id;
+    const nameCell = el('td'); nameCell.append(el('span', '', `${o.id}. ${o.name}`), el('span', 'tags'));
+    tr.append(nameCell);
+    c.stakeholders.forEach((s, i) => {
+      const td = el('td', 'n'), inp = el('input');
+      inp.type = 'number'; inp.min = -5; inp.max = 5; inp.step = 1; inp.value = o.scores[i];
+      inp.id = `s_${o.id}_${i}`; inp.setAttribute('aria-label', `${o.id} ${o.name}: score for ${s}`);
+      inp.addEventListener('change', () => { log(`${o.id} ${s}: ${inp.value || '(blank)'}`); update(); });
+      td.append(inp); tr.append(td);
+    });
+    const tot = el('td', 'total'); tot.id = 't_' + o.id; tr.append(tot);
+    sb.append(tr);
+    const rr = el('tr'); rr.append(el('td', '', `${o.id}. ${o.name}`));
+    for (const r of RULES) {
+      const td = el('td', 'n'), box = el('input');
+      box.type = 'checkbox'; box.id = `r_${o.id}_${r.id}`; box.checked = o.breaks.includes(r.id);
+      box.setAttribute('aria-label', `${o.id} ${o.name} breaks ${r.id}`);
+      box.addEventListener('change', () => { log(`${o.id} ${box.checked ? 'breaks' : 'keeps'} ${r.id}`); update(); });
+      td.append(box); rr.append(td);
+    }
+    rb.append(rr);
+  }
+  update();
+}
+
+function read() {
+  const scores = {}, bad = [];
+  for (const o of cur.options) {
+    scores[o.id] = cur.stakeholders.map((s, i) => {
+      const inp = $(`s_${o.id}_${i}`), raw = inp.value.trim();
+      const ok = /^[+-]?\d$/.test(raw) && Math.abs(+raw) <= 5;
+      inp.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      if (!ok) bad.push(`${o.id} / ${s}`);
+      return +raw;
+    });
+  }
+  const breaks = {};
+  for (const o of cur.options) breaks[o.id] = RULES.filter(r => $(`r_${o.id}_${r.id}`).checked).map(r => r.id);
+  return { scores, breaks, bad };
+}
+
+// consequence-based: highest total; rule-based: options breaking no rule (or fewest, if none is clean)
+function decide(scores, breaks) {
+  const ids = Object.keys(scores);
+  const totals = Object.fromEntries(ids.map(id => [id, scores[id].reduce((a, b) => a + b, 0)]));
+  const best = Math.max(...ids.map(id => totals[id]));
+  const conseq = ids.filter(id => totals[id] === best);
+  const fewest = Math.min(...ids.map(id => breaks[id].length));
+  const rule = ids.filter(id => breaks[id].length === fewest);
+  const agree = conseq.length === 1 && rule.length === 1 && fewest === 0 && conseq[0] === rule[0];
+  return { totals, best, conseq, rule, clean: fewest === 0, agree };
+}
+
+function update() {
+  const { scores, breaks, bad } = read();
+  const msg = $('msg'), v = $('verdicts');
+  v.textContent = '';
+  for (const o of cur.options) { $('t_' + o.id).textContent = ''; $('row_' + o.id).className = ''; $('row_' + o.id).querySelector('.tags').textContent = ''; }
+  if (bad.length) {
+    last = null;
+    msg.className = 'msg bad';
+    msg.textContent = `Fix the score for: ${bad.join(', ')}. Use a whole number from -5 to 5. Nothing is calculated until every box is valid.`;
+    $('calc').textContent = 'totals cannot be computed: invalid input';
+    return;
+  }
+  const r = decide(scores, breaks); last = r;
+  const names = ids => ids.map(id => `${id} (${cur.options.find(o => o.id === id).name})`).join(' and ');
+  for (const o of cur.options) {
+    $('t_' + o.id).textContent = sign(r.totals[o.id]);
+    const tags = $('row_' + o.id).querySelector('.tags');
+    if (r.conseq.includes(o.id)) { $('row_' + o.id).className = 'best'; tags.append(el('span', 'tag c', 'highest total')); }
+    if (r.clean && r.rule.includes(o.id)) tags.append(el('span', 'tag r', 'keeps all rules'));
+  }
+  const cv = el('div', '', `Consequence-based: ${names(r.conseq)}${r.conseq.length > 1 ? ' (tied)' : ''}, total ${sign(r.best)}.`);
+  const rv = el('div', '', r.clean
+    ? `Rule-based: ${names(r.rule)} ${r.rule.length > 1 ? 'break' : 'breaks'} no rule.`
+    : `Rule-based: no option keeps every rule. Fewest broken: ${names(r.rule)}. You must decide which rule matters most here.`);
+  v.append(cv, rv);
+  if (r.agree) {
+    msg.className = 'msg ok';
+    msg.textContent = `The two methods agree: choose ${names(r.conseq)}. A strong decision.`;
+  } else {
+    msg.className = 'msg warn';
+    msg.textContent = (r.conseq.length > 1 || r.rule.length > 1 || !r.clean)
+      ? 'No single clear answer (a tie, or no option keeps every rule). Weigh the options and justify your choice.'
+      : `The methods disagree: consequences favour ${names(r.conseq)}, rules favour ${names(r.rule)}. Check your scores, then justify which you follow.`;
+  }
+  $('calc').textContent = cur.options.map(o =>
+    `${o.id}: ${scores[o.id].map((n, i) => (i ? (n < 0 ? ' - ' + -n : ' + ' + n) : String(n))).join('')} = ${sign(r.totals[o.id])}` +
+    `   breaks: ${breaks[o.id].length ? breaks[o.id].join(', ') : 'none'}`).join('\n') +
+    `\n\nmax total → ${r.conseq.join(', ')}\nfewest rules broken (${r.clean ? 0 : 'none clean'}) → ${r.rule.join(', ')}`;
+}
+
+function reset() {
+  load(cur);
+  log(`reset: ${cur.name} scores from the notes`);
+}
+$('bReset').onclick = reset;
+load(CASES[0]); log('start: Lab monitoring');
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
+  const setScore = (opt, i, v) => { $(`s_${opt}_${i}`).value = v; update(); };
+  $('case_lab').click();                               // notes 7.2 example
+  same(last.totals, { A: -3, B: 3, C: -2 }, 'lab totals');
+  same([last.conseq, last.rule, last.agree], [['B'], ['B'], true], 'lab verdict');
+  $('case_fix').click();                               // notes 7.2 try and the callout's first prediction
+  same(last.totals, { D: 2, E: 0 }, 'fix totals');
+  same([last.conseq, last.rule, last.agree], [['D'], ['E'], false], 'fix verdict');
+  if (!/disagree/.test($('msg').textContent)) throw new Error('disagreement not shown');
+  setScore('D', 1, '-5');                              // the callout's second prediction
+  same([last.totals.D, last.conseq, last.agree], [-1, ['E'], true], 'customers -5 for D');
+  setScore('D', 1, '0');                               // D = 3 + 0 + 1 = 4 > 0, so D again
+  same([last.totals.D, last.conseq], [4, ['D']], 'customers 0 for D');
+  setScore('D', 0, '-2');                              // D = -2 + 0 + 1 = -1 < E = 0
+  setScore('E', 1, '1');                               // E = -2 + 1 - 1 = -2; D = -1 → D
+  same(last.conseq, ['D'], 'after edits');
+  setScore('E', 1, '2');                               // E = -1 = D → tie
+  same(last.conseq, ['D', 'E'], 'tie');
+  if (!/No single clear answer/.test($('msg').textContent)) throw new Error('tie not flagged');
+  reset();
+  $('r_E_R3').click();                                 // every option breaks a rule
+  same([last.clean, last.rule], [false, ['E']], 'no clean option');
+  if (!/no option keeps every rule/.test($('verdicts').textContent)) throw new Error('no-clean case not explained');
+  reset();
+  setScore('E', 0, '');                                // blank must not reuse old data
+  if (last !== null || !/Fix the score/.test($('msg').textContent)) throw new Error('blank accepted');
+  setScore('E', 0, '6'); if (last !== null) throw new Error('6 accepted');
+  setScore('E', 0, '1.5'); if (last !== null) throw new Error('1.5 accepted');
+  setScore('E', 0, '-5'); if (last === null) throw new Error('-5 rejected');
+  reset();
+  $('case_lab').click();
+  $('log').textContent = ''; log('start: Lab monitoring');
+};
+}
+</script>
+</body>
+</html>

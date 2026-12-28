@@ -1,0 +1,85 @@
+{
+  "unit": 4,
+  "verdict": "FAIL",
+  "score": 7.9,
+  "criteria": {"accuracy": 7, "coverage": 8, "clarity": 8, "active_learning": 9, "examples_visuals": 9, "exam_readiness": 8},
+  "verify_script": "exit 0. I recomputed these by hand from the hostel table: Q8 (600 − 500 = 100), the general-tracker try (500 + 700 − 300 − 700 = 200), the Hari tracker (11000 − 9000 = 2000), the mean attack (9000 − 5000 = 4000), the Library try (17, Rs 14,000, Rs 2,000, −23), rounding (600→500, 400→500) and the binary search (ceil(log2 100001) = 17). All agree. I planted 22 wrong numbers in a copy of the notes. verify failed on 16 of them, including Q7, Q8, Q11, both try answers, the Hari example and all code outputs. It missed 6, listed below as a minor issue. check_unit: 0 errors, 0 warnings. interactive.py check: both pages ok. I fuzzed inference-lab's run() against real sqlite3 with 500 random queries (1-3 clauses, all joins, n from 0 to 5, rounding on and off). There were 0 mismatches in query-set size, refusal or value, and the page's SQL text runs in sqlite with the same result. I read the two-phase-update logic against the example: a crash before 7b followed by recovery gives 57 and Rs 7,500, a crash before step 6 discards the shadows, and the faulty mode gives 7. I looked at both screenshots and found no layout problems.",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "4.4 'Controls against inference', Suppression methods paragraph ('combination of results, hiding extra cells so hidden ones cannot be rebuilt from row and column totals'); also the comparison table row 'Cell suppression with combination' and Answers 4.4 check Q2 '(combination of results)'",
+      "problem": "This attaches the wrong meaning to a named control. In Pfleeger, hiding extra cells so that a suppressed cell cannot be rebuilt from row and column totals is part of limited response suppression. 'Combined results' is a different control: it merges rows or columns, or reports values as ranges, so that no cell describes one person. A student who uses the notes' meaning in an exam will lose the mark.",
+      "fix": "Rewrite as follows. 'Limited response suppression hides cells with small counts (n-item k-percent rule); other cells must be hidden too, so the hidden ones cannot be rebuilt from row and column totals. Combined results merges rows or columns (for example, two halls into one row) or reports ranges (Rs 0-2,000) so no cell describes one person.' Rename the table row to 'Limited response suppression', and add a 'Combined results' row (Stops: small cells; Weakness: less detail). In Answers 4.4 Q2, replace '(combination of results)' with 'this is still limited response suppression; combining rows or columns is an alternative'."
+    },
+    {
+      "severity": "major",
+      "location": "4.6 Proposals for multilevel security: definition list, sections, comparison table, Summary and Key ideas",
+      "problem": "Pfleeger's designs for multilevel secure databases include the distributed database: a trusted front end controls two or more unmodified DBMSs, one per level, and combines their results for high users. The notes leave it out, so the list of proposals that the syllabus topic names is incomplete. A 'list and explain the proposals' question would lose a mark.",
+      "fix": "Add a short '### Distributed databases' subsection after Commutative filters. Explain that the trusted front end sends low queries to the low DBMS, and sends high queries to both and merges the results. Its strength is that it uses unmodified DBMSs. Its weaknesses are data copied across levels and a complex front end. Add the design to the definition list, the comparison table, Summary bullet 8 and Q12's design options."
+    },
+    {
+      "severity": "minor",
+      "location": "4.4 'Direct and indirect attacks' and objective 4, Q11",
+      "problem": "Pfleeger lists four indirect attacks (sum, count, mean, median) and also linear system vulnerability. The notes leave out the median attack and linear system vulnerability.",
+      "fix": "Add two sentences. Median attack: if two different queries return the same median, the record at their intersection is the median value. Linear system vulnerability: many sums over overlapping sets form equations that can be solved for single values. Mention both in the Q11 marking points."
+    },
+    {
+      "severity": "minor",
+      "location": "4.2 example 'Two-phase update for the paper order', steps 6-9, versus the definition, Figure 4.3 and Answer Q2",
+      "problem": "The definition and Figure 4.3 put the commit flag between the phases, and Answer Q2 says it is written 'at the end of the intent phase'. The example and the interactive page list 'Write the commit flag' as step 6 under the Commit phase. Pfleeger's text has both versions, but a student sees a contradiction.",
+      "fix": "Add one sentence under the example: 'Pfleeger describes writing the flag as the last act of the intent phase; his worked example lists it as the first step of the commit phase. Either way, it is the point of no return.'"
+    },
+    {
+      "severity": "minor",
+      "location": "4.6 Encryption paragraph '(a chosen-plaintext attack, Unit 2)'",
+      "problem": "Unit 2 does not teach chosen-plaintext attacks. It only mentions 'chosen plaintexts' in passing in the DES cryptanalysis paragraph, so the cross-reference sends students to something that is not there.",
+      "fix": "Remove ', Unit 2' and define the term inline: 'a chosen-plaintext attack (the attacker chooses a value, sees its ciphertext, and looks for it elsewhere)'."
+    },
+    {
+      "severity": "minor",
+      "location": "4.4 last paragraph before the controls table ('differential privacy [verify]') and the 4.4 code comment '(SQL injection)'",
+      "problem": "Two terms appear without a definition. 'Differential privacy' is in bold but never explained, and 'SQL injection' is not taught in Units 1-3. The 2020 US census fact is correct, so its [verify] marker can go.",
+      "fix": "Add a definition: 'differential privacy: carefully calibrated random noise so that adding or removing one person barely changes any answer'. Remove the [verify] marker. Change the comment to 'where is typed by us; never paste user input into SQL text'."
+    },
+    {
+      "severity": "minor",
+      "location": "4.5 Polyinstantiation code (rows.append ... with key label 'U')",
+      "problem": "The new C-level version keeps key label U and the rule is 'record level = key level', so view('U') would now show MCA154 twice. That is an existence disclosure to the U user, the very thing polyinstantiation is meant to prevent. The notes print only view('S'), so the problem is hidden, but a student who runs view('U') will see it.",
+      "fix": "Either print view('U') and explain that real designs give a polyinstantiated record a level at least as high as its writer's (so give the version a C tuple level, hidden from U), or add a sentence saying the toy code does not handle this."
+    },
+    {
+      "severity": "minor",
+      "location": "Practice Q4 and its answer",
+      "problem": "'No student in Kanchenjunga hall has a fine above Rs 500' is really an upper bound. The model answer gives 'Negative result (... can also be seen as a bound)', which is ambiguous for a 2-mark question.",
+      "fix": "Rephrase it so the answer is unambiguous, for example 'Januka's name does not appear in the list of students with no fine' (negative result). Or keep the statement and give 'bounds' as the answer."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers, Q7-Q12 model answers",
+      "problem": "The model answers are short of the exam pattern. The medium answers are 147-205 words against 250, and the long answers (Q11, Q12) are 359 and 375 words against 500. Students will copy them as the expected length.",
+      "fix": "Extend Q11 with the median and linear-system attacks and an example of the n-item k-percent rule. Extend Q12 with a worked small-cell example from the ward table. Add one more sentence of explanation to each medium answer, especially Q8 (the general tracker as an alternative) and Q10 (polyinstantiation as the confidentiality problem)."
+    },
+    {
+      "severity": "minor",
+      "location": "units/unit-04.verify.py",
+      "problem": "Some numbers in the prose are not read from the notes, so planted errors in them pass. These are line 433 'her fine, Rs 200', line 488 '600 − 400 = 200', Answer Q3 'Rs 200', example 4.3 'Rs 4,000', the Hari example '(sizes 2 to 8 allowed)' and the 4.5 example 'the answer is 1'.",
+      "fix": "Add grab() checks for each one, comparing them with the sqlite results (the direct-attack sum, q_c1 - q_t, Deepa's aid, N - n, len(view('U')) from the first code block)."
+    },
+    {
+      "severity": "minor",
+      "location": "4.4 Suppression/Concealment paragraphs (lines starting '**Suppression** methods:' and '**Concealment** methods:')",
+      "problem": "Each paragraph is one long sentence that defines four or five terms. This is hard going for second-language readers.",
+      "fix": "Turn each paragraph into a bulleted list with one method per bullet and one short sentence each."
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/inference-lab.html rounding checkbox vs notes 4.4 'report sums to the nearest 500'",
+      "problem": "The page also rounds AVG to the nearest 500 (for example, the Everest mean 2250 becomes 2000), but the notes describe rounding sums only.",
+      "fix": "Either round only SUM on the page, or say in the notes that averages are rounded too."
+    }
+  ],
+  "strengths": [
+    "Every attack is run as real sqlite3 against one consistent table, and the inference page matched sqlite on 500 random queries.",
+    "The two-phase update example, its try and the page share the same numbers, and the page shows why recalculating in the commit phase is wrong."
+  ]
+}

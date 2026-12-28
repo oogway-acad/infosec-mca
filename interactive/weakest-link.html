@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The weakest link: controls and the easiest way in</title>
+<meta name="description" content="Switch controls on and off for a college results portal and watch the attacker move to the easiest remaining entry point (principle of easiest penetration). Edit the effort figures and see what detect and recover controls change.">
+<meta name="topic" content="1.3">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 320px minmax(0, 1fr) 330px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); }
+input[type=number] { width: 72px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.ctl { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ctl:last-child { border-bottom: 0; }
+.ctl input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.ctl label { color: var(--ink); font-size: 14px; cursor: pointer; }
+.tags { display: block; font-size: 12px; color: var(--muted); }
+.base { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+.bars { display: flex; flex-direction: column; gap: 12px; }
+.bar { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.bar.target { border: 2px solid var(--bad); background: var(--bad-soft); }
+.bar .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.bar .name { font-weight: 600; }
+.track { height: 14px; background: var(--code-bg); border-radius: 7px; margin-top: 6px; overflow: hidden; }
+.fill { height: 100%; background: var(--accent); border-radius: 7px; transition: width .35s ease; }
+.bar.target .fill { background: var(--bad); }
+.flag { font-size: 13px; font-weight: 700; color: var(--bad); }
+.after { margin-top: 14px; font-size: 14px; }
+.after div { padding: 6px 10px; border-radius: 8px; margin-top: 6px; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin: 0; white-space: pre-wrap;
+  font: 13px/1.6 ui-monospace, monospace; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n { text-align: right; font-family: ui-monospace, monospace; }
+.log { max-height: 200px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 899px) { .stage { order: -1; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>The weakest link</h1>
+  <p>A college results portal has five ways in. Each control adds hours of effort to the ways it protects. The attacker always takes the way with the least effort. (Teaching numbers, as in the notes.)</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Controls">
+    <h2>Controls</h2>
+    <div id="ctlList"></div>
+    <hr>
+    <h2>Starting effort (hours, 1 to 999)</h2>
+    <div class="base" id="baseList"></div>
+    <p class="hint">Change a number and press Enter or leave the box. Equal efforts give a tie: the attacker may use either.</p>
+    <button id="bReset" style="width:100%">Reset all</button>
+  </section>
+
+  <section class="panel stage" aria-label="Entry points">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="bars" id="bars"></div>
+    <div class="after" id="after" aria-label="After the attack"></div>
+  </section>
+
+  <section class="panel" aria-label="Calculation">
+    <h2>Calculation</h2>
+    <pre id="calc"></pre>
+    <hr>
+    <h2>Effort breakdown</h2>
+    <table><thead><tr><th>Entry point</th><th>Added by</th><th style="white-space:nowrap">Hours</th></tr></thead><tbody id="tbl"></tbody></table>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const POINTS = [
+  { id: 'password', name: 'Guess a staff password', base: 2 },
+  { id: 'wifi', name: 'Sniff the hostel Wi-Fi', base: 3 },
+  { id: 'phish', name: 'Phish a staff member', base: 4 },
+  { id: 'server', name: 'Exploit the web server', base: 6 },
+  { id: 'room', name: 'Enter the server room', base: 8 },
+];
+// add: extra hours per entry point. Detect/recover controls add nothing; they change what happens afterwards.
+const CONTROLS = [
+  { id: 'https', name: 'HTTPS on login', kind: 'Encryption', method: 'Prevent', add: { wifi: 57 } },
+  { id: 'strong', name: 'Strong passwords + lockout', kind: 'Policy and software', method: 'Prevent, deter', add: { password: 38 } },
+  { id: '2fa', name: 'Two-factor login', kind: 'Hardware or software', method: 'Prevent', add: { password: 20, phish: 16 } },
+  { id: 'training', name: 'Phishing training', kind: 'Policy and procedure', method: 'Prevent', add: { phish: 6 } },
+  { id: 'patch', name: 'Monthly patching', kind: 'Software', method: 'Prevent', add: { server: 44 } },
+  { id: 'lock', name: 'Lock and CCTV', kind: 'Physical', method: 'Deter, detect', add: { room: 22 } },
+  { id: 'alerts', name: 'Login alerts and logs', kind: 'Software', method: 'Detect', add: {} },
+  { id: 'backup', name: 'Offline backup', kind: 'Procedure and physical', method: 'Recover', add: {} },
+];
+const $ = id => document.getElementById(id);
+const lc = t => t[0].toLowerCase() + t.slice(1); // keep 'Wi-Fi' capitalized
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+// build controls
+for (const c of CONTROLS) {
+  const row = el('div', 'ctl');
+  const box = el('input'); box.type = 'checkbox'; box.id = 'c_' + c.id;
+  const lab = el('label'); lab.htmlFor = box.id; lab.textContent = c.name;
+  const adds = Object.entries(c.add).map(([p, h]) => `+${h} h ${lc(POINTS.find(x => x.id === p).name)}`);
+  lab.append(el('span', 'tags', `${c.kind} · ${c.method}${adds.length ? ' · ' + adds.join(', ') : ' · no extra effort'}`));
+  box.addEventListener('change', () => { log((box.checked ? 'on:  ' : 'off: ') + c.name); update(); });
+  row.append(box, lab); $('ctlList').append(row);
+}
+// build base inputs
+for (const p of POINTS) {
+  const lab = el('label', '', p.name); lab.htmlFor = 'b_' + p.id;
+  const inp = el('input'); inp.type = 'number'; inp.id = 'b_' + p.id; inp.min = 1; inp.max = 999; inp.step = 1; inp.value = p.base;
+  inp.addEventListener('change', () => { log(`${p.name}: start ${inp.value || '(blank)'}`); update(); });
+  $('baseList').append(lab, inp);
+}
+
+function log(text) { $('log').prepend(el('li', '', text)); }
+function chosen() { return CONTROLS.filter(c => $('c_' + c.id).checked); }
+
+function readBase() {
+  const base = {}, bad = [];
+  for (const p of POINTS) {
+    const inp = $('b_' + p.id), raw = inp.value.trim();
+    const ok = /^\d{1,3}$/.test(raw) && +raw >= 1;
+    inp.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    if (ok) base[p.id] = +raw; else bad.push(p.name);
+  }
+  return { base, bad };
+}
+
+// same model as the 1.3 example in the notes
+function compute(base, ctrls) {
+  const effort = { ...base }, by = {};
+  for (const p of POINTS) by[p.id] = [];
+  for (const c of ctrls) for (const [p, h] of Object.entries(c.add)) { effort[p] += h; by[p].push(`${c.name} +${h}`); }
+  const low = Math.min(...POINTS.map(p => effort[p.id]));
+  return { effort, by, low, targets: POINTS.filter(p => effort[p.id] === low).map(p => p.id) };
+}
+
+let last = null;
+function update() {
+  const { base, bad } = readBase(), ctrls = chosen();
+  $('bars').textContent = ''; $('tbl').textContent = ''; $('after').textContent = '';
+  const msg = $('msg');
+  if (bad.length) {
+    last = null;
+    msg.className = 'msg bad';
+    msg.textContent = `Fix the starting effort for: ${bad.join(', ')}. Use a whole number from 1 to 999. Nothing is calculated until every box is valid.`;
+    $('calc').textContent = 'min(...) cannot be computed: invalid input';
+    return;
+  }
+  const r = compute(base, ctrls); last = r;
+  const max = Math.max(...POINTS.map(p => r.effort[p.id]));
+  for (const p of POINTS) {
+    const hit = r.targets.includes(p.id), b = el('div', 'bar' + (hit ? ' target' : ''));
+    const top = el('div', 'top');
+    top.append(el('span', 'name', p.name), el('span', '', `${r.effort[p.id]} h`));
+    const track = el('div', 'track'), fill = el('div', 'fill');
+    fill.style.width = (100 * r.effort[p.id] / max) + '%'; track.append(fill);
+    b.append(top, track);
+    if (hit) b.append(el('div', 'flag', r.targets.length > 1 ? '◀ easiest (tied): attacker may come here' : '◀ easiest: attacker comes here'));
+    $('bars').append(b);
+    const tr = el('tr');
+    tr.append(el('td', '', p.name), el('td', '', [`start ${base[p.id]}`, ...r.by[p.id]].join(', ')), el('td', 'n', String(r.effort[p.id])));
+    $('tbl').append(tr);
+  }
+  const names = r.targets.map(id => lc(POINTS.find(p => p.id === id).name));
+  msg.className = 'msg warn';
+  const adding = ctrls.filter(c => Object.keys(c.add).length).length;
+  msg.textContent = `${ctrls.length} of ${CONTROLS.length} controls on (${adding} add effort; alerts and backup act after an attack). Attacker's easiest way in: ${names.join(' or ')}, at ${r.low} hours.`;
+  $('calc').textContent = `effort = start + extra from each control\n\nmin(${POINTS.map(p => r.effort[p.id]).join(', ')}) = ${r.low}\n→ ${names.join(' or ')}`;
+  const on = id => ctrls.some(c => c.id === id);
+  const d = el('div', '', on('alerts') ? 'Detect: alerts and logs give staff a chance to notice the break-in.' : 'Detect: no alerts. The break-in may go unnoticed for days.');
+  d.style.background = on('alerts') ? 'var(--ok-soft)' : 'var(--bad-soft)';
+  const rc = el('div', '', on('backup') ? 'Recover: data is restored from the offline backup.' : 'Recover: no offline backup. Changed or encrypted data may be lost.');
+  rc.style.background = on('backup') ? 'var(--ok-soft)' : 'var(--bad-soft)';
+  $('after').append(el('strong', '', 'If the attack still succeeds'), d, rc);
+}
+
+function reset() {
+  for (const c of CONTROLS) $('c_' + c.id).checked = false;
+  for (const p of POINTS) $('b_' + p.id).value = p.base;
+  $('log').textContent = ''; log('reset: no controls, starting efforts 2, 3, 4, 6, 8');
+  update();
+}
+$('bReset').onclick = reset;
+reset();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
+  const set = ids => { for (const c of CONTROLS) $('c_' + c.id).checked = ids.includes(c.id); update(); };
+  reset();
+  same([last.targets, last.low], [['password'], 2], 'no controls');
+  set(['https']);                                   // the callout's first prediction
+  same([last.targets, last.low, last.effort.wifi], [['password'], 2, 60], 'HTTPS only');
+  set(['https', 'strong']);                         // the callout's second prediction
+  same([last.targets, last.low, last.effort.password], [['phish'], 4, 40], 'HTTPS + strong passwords');
+  set(CONTROLS.map(c => c.id));                     // notes 1.3 example step 3
+  same(last.effort, { password: 60, wifi: 60, phish: 26, server: 50, room: 30 }, 'all controls');
+  same(last.targets, ['phish'], 'all controls target');
+  set(CONTROLS.map(c => c.id).filter(id => id !== '2fa'));   // notes 1.3 try
+  same([last.targets, last.low], [['phish'], 10], 'all but two-factor');
+  if (!/offline backup/.test($('after').textContent)) throw new Error('backup outcome not shown');
+  set([]); $('b_wifi').value = '2'; update();       // tie
+  same(last.targets, ['password', 'wifi'], 'tie');
+  if (document.querySelectorAll('.bar.target').length !== 2) throw new Error('tie not drawn');
+  $('b_room').value = ''; update();                 // bad input must not reuse old data
+  if (last !== null || !/Fix the starting effort/.test($('msg').textContent)) throw new Error('blank input accepted');
+  $('b_room').value = '-5'; update();
+  if (last !== null) throw new Error('negative input accepted');
+  $('b_room').value = '1000'; update();
+  if (last !== null) throw new Error('input above 999 accepted');
+  reset();
+};
+}
+</script>
+</body>
+</html>

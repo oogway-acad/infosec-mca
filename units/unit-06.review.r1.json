@@ -1,0 +1,79 @@
+{
+  "unit": 6,
+  "verdict": "FAIL",
+  "score": 7.4,
+  "criteria": {"accuracy": 6, "coverage": 8, "clarity": 8, "active_learning": 9, "examples_visuals": 8, "exam_readiness": 7},
+  "verify_script": "exit 0. Planted 10 wrong numbers one at a time in a scratch copy (4.69->4.96, total ALE 525,000->255,000, laptop net 15,000->16,000, try leverage 0.56->0.65, Q2 ALE 400,000->300,000, Q12 B leverage 0.67->0.76, Q12 A net 300,000->350,000, code output 75,000->57,000, 6.2 check ALE 50,000->60,000, 'by 250,000'->'by 225,000'): verify failed (exit 1) on every one; clean copy passes; real files untouched. Independently recomputed the 6.2 example (ALE 525,000; backup reduction 375,000, net 295,000, leverage 4.6875->4.69; laptop 45,000/15,000/1.5), the try (225,000, -175,000, 0.56), Q2 (200,000; 400,000) and Q12 (500,000; A 50,000/450,000/300,000/3; B 200,000/300,000/-150,000/0.67): all correct. Not checked by verify: the prose 'once in five years is 0.2' and the callout's backup+monitoring prediction (recomputed by hand: after 112,500, net -67,500, so it goes down; the page agrees).",
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "Answers, Q11 model answer, paragraph 4: 'copyright and patents require the work to be made public'; also 6.5 comparison table row 'Made public?' (Copyright: 'Yes, the work is published')",
+      "problem": "Copyright does not require publication. Unpublished works are protected from the moment they are fixed, as 6.5 itself says. Proprietary source code is routinely both copyrighted and kept secret. The same Q11 answer later says copyright 'still protects the code automatically' for server-side code that is never published, so the answer contradicts itself. A student copying this into an exam states false law.",
+      "fix": "In Q11, write: 'a patent requires the invention to be disclosed; copyright does not require publication, so code can be copyrighted and kept as a trade secret at the same time; a trade secret must stay hidden.' In the 6.5 table, change the Copyright cell under 'Made public?' to 'Not required (often published; secret code is still covered)'."
+    },
+    {
+      "severity": "major",
+      "location": "6.7 Rights of employees and employers, paragraph 'Employees have rights too: ... and to be told in advance if their email is monitored.'",
+      "problem": "This is stated as a general legal right, but it depends on the country. In the USA, employers can usually monitor email on company systems without notice (only a few states require notice). EU law requires employees to be told in advance. Students may repeat it as a universal rule.",
+      "fix": "Rewrite as: 'In many countries, and as good practice in every policy (6.3), employees should be told in advance if their email is monitored; in some countries, such as the USA, employers may usually monitor company email without notice [verify].'"
+    },
+    {
+      "severity": "major",
+      "location": "6.9 'Why computer crime needs its own laws' ('Pfleeger gives these reasons:' list, fifth bullet 'Acts of hacking'); Answers Q10 marking points and model answer",
+      "problem": "Pfleeger's fifth reason is 'acceptance of computer terminology' (old laws do not recognize terms such as a program or an electronic copy as property or documents), not 'acts of hacking'. Pfleeger's list of reasons that computer crime is hard to prosecute also includes 'lack of political impact' and 'complexity of the case', and both are missing. Because the list is attributed to the main text, an examiner marking against Pfleeger would find a wrong point in Q10.",
+      "fix": "Check this against the Pfleeger edition in use [verify]. Replace or add the bullet '**Acceptance of computer terminology**: laws written before computers do not say whether a program, a file or an electronic signature counts as property or a document.' Keep hacking as an example under it. Add 'the case is complex' and 'computer crime has little political impact, so it gets low priority' to the 'hard to prosecute' paragraph. Update the Q10 marking points and model answer to match."
+    },
+    {
+      "severity": "major",
+      "location": "6.7 Figure 6.6 'Deciding who owns a program' compared with Example 'Three ownership cases', case 3",
+      "problem": "The figure has no path for an employee's off-duty work. A clerk writing a chess game at home goes: contract states ownership? no; part of the job? no; contractor without agreement? no; then 'Unclear: get legal advice'. The example says she owns it. A student who applies the figure to a case question gets a different answer from the notes.",
+      "fix": "Change the Q2 'no' branch to a node 'Own time, own tools, unrelated to job?', with 'yes' going to 'Creator owns it (check the contract)'. Keep 'Contractor without agreement?' as the next test and 'Unclear' as the last fallback."
+    },
+    {
+      "severity": "minor",
+      "location": "6.5 definition ('A patent protects an invention ..., including the idea itself') and the misconception box ('Only a patent protects the idea')",
+      "problem": "Abstract ideas are not patentable, as the Patents paragraph itself says about algorithms. A patent protects a concrete invention or process, which covers the way it works and not only its expression. The wording invites the answer 'patent idea = algorithm'.",
+      "fix": "Change the definition to 'including the way it works, not just one written form of it'. Change the misconception to 'Only a patent protects the working method of an invention, and pure ideas and algorithms cannot be patented.'"
+    },
+    {
+      "severity": "minor",
+      "location": "6.8 Example 'Analyzing the CrowdStrike outage', step 3",
+      "problem": "'liability was largely limited by contract, so large customers pursued claims in court' is a non sequitur: the limit is a reason against suing. The step does not say what the claims argued.",
+      "fix": "Rewrite as: 'Contracts capped liability, usually at the fees paid. Some large customers (for example Delta Air Lines) sued anyway, arguing gross negligence, which such caps may not cover [verify].'"
+    },
+    {
+      "severity": "minor",
+      "location": "6.9 Example laws: 'Computer Fraud and Abuse Act (1984, amended since)'",
+      "problem": "The act is usually cited as the Computer Fraud and Abuse Act of 1986. The 1984 law had a longer name and was expanded and renamed in 1986. Students may be marked against 1986.",
+      "fix": "Write '(first passed in 1984, expanded as the Computer Fraud and Abuse Act in 1986, amended since)'."
+    },
+    {
+      "severity": "minor",
+      "location": "Terms used without definition: 'negligence' (6.6 tort definition, used again in 6.8 and the answers), 'implied license' (6.7 example case 2), 'product liability' and 'service levels' (6.8), 'forensic image' (6.9 example step 2), 'ISO/IEC 27001' (Connections)",
+      "problem": "The style notes require every technical term to be defined before use. These are new to MCA students reading in a second language.",
+      "fix": "Add short glosses in brackets at first use: negligence (failing to take the care a reasonable person would); implied license (permission understood from the deal, not written); product liability (the maker's responsibility for harm from a dangerous product); service levels (contract promises about uptime and support); forensic image (an exact bit-for-bit copy of a disk); ISO/IEC 27001 (an international standard for managing information security)."
+    },
+    {
+      "severity": "minor",
+      "location": "Answers: Q8 ('fire-resistant safes for backup media'), Q11 ('screens', 'need-to-know'), 6.4 check 2 (cold site needs 'days or weeks'), 6.8 check 1 ('who knew the buyer relied on the seller's skill')",
+      "problem": "The model answers use facts that the unit body never teaches, which the style notes forbid.",
+      "fix": "Either add each fact to the body (fire-resistant safe in 6.4 natural disasters; cold-site recovery time in the backup paragraph; the reliance condition in the 6.8 definition) or delete it from the answer. Replace 'need-to-know' with 'access control'."
+    },
+    {
+      "severity": "minor",
+      "location": "6.8 'Selling correct software' and 6.1 'Two special plans'",
+      "problem": "These are thinner than in the main text. Pfleeger's buyer remedies (refund, or having the software fixed) are missing. The BCP and incident response plans are only defined, with no steps (business impact assessment, strategy, plan; response team, containment, review after the incident). A 5-mark question on either would be hard to answer from the notes.",
+      "fix": "Add one sentence listing buyer remedies (refund, repair or replacement, damages) before the contract/tort routes. Add a three-item list of BCP steps and of incident-response stages under the 6.1 table."
+    },
+    {
+      "severity": "minor",
+      "location": "interactive/risk-ale-calculator.html",
+      "problem": "(1) At phone width the table is cut off after 'ALE bef...'. The 'ALE after' column is reachable only by sideways scrolling inside the table, and nothing hints at this. (2) Controls set absolute values: if a student lowers ransomware EF to 0.05 and then switches on the backup, EF is raised to 0.1 and the 'control' increases the loss. The page then says the control saves a negative amount without explaining why.",
+      "fix": "(1) On narrow screens hide the EF/ARO columns or add a 'scroll for ALE after' hint. (2) Apply a control as min(current, control value), or show a note when a control's value is above the student's estimate."
+    }
+  ],
+  "strengths": [
+    "verify.py reads every printed number from the notes and caught all 10 planted errors; the risk page matched an independent Python reference on 1000 random inputs (0 mismatches), including Python's rounding of exact halves.",
+    "Pfleeger's lists for plan parts, risk-analysis steps, policy audiences and qualities, and the information-as-object properties are accurate; dates checked (Gorkha 2015, CrowdStrike 19 July 2024 with about 8.5 million PCs, Budapest 2001, UCITA only in Maryland and Virginia, ETA 2063 = 2008)."
+  ]
+}

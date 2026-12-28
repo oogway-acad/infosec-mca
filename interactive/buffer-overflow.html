@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buffer overflow: watch strcpy overwrite the return address</title>
+<meta name="description" content="Type a name and copy it byte by byte into char name[8], as strcpy does. See the zero byte, the stack canary and the return address get overwritten, and compare with a copy that checks the length first.">
+<meta name="topic" content="3.2">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 300px minmax(0, 1fr) 330px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+input[type=text], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: 15px ui-monospace, monospace; }
+select { font: inherit; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+.chk { display: flex; gap: 8px; align-items: center; margin: 10px 0; color: var(--ink); font-size: 14px; }
+.chk input { width: 18px; height: 18px; margin: 0; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+button { font: inherit; font-weight: 600; padding: 9px 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+.regions { display: flex; flex-direction: column-reverse; gap: 10px; }
+.region { border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.region h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.region h3 span { color: var(--muted); font-weight: 400; font-family: ui-monospace, monospace; }
+.region.damaged { border: 2px solid var(--bad); }
+.cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cell { border: 1px dashed var(--line); border-radius: 6px; padding: 4px 2px; text-align: center; font: 13px ui-monospace, monospace; min-width: 0; }
+.cell .n { display: block; font-size: 10px; color: var(--muted); }
+.cell .h { display: block; font-weight: 700; font-size: 15px; }
+.cell .c { display: block; font-size: 11px; color: var(--muted); min-height: 15px; }
+.cell.written { background: var(--accent-soft); border: 1px solid var(--accent); }
+.cell.hit { background: var(--bad-soft); border: 2px solid var(--bad); }
+.cell.cur { outline: 3px solid var(--warn); }
+.dir { font-size: 12px; color: var(--muted); text-align: center; margin: 8px 0 0; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 0; margin: 0; overflow-x: auto; font: 13px/1.6 ui-monospace, monospace; }
+pre div { padding: 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre div.on { background: var(--hl); }
+.state { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font: 13px ui-monospace, monospace; margin: 0; }
+.state dt { color: var(--muted); }
+.state dd { margin: 0; }
+.log { max-height: 200px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 899px) { .stage { order: -1; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Buffer overflow</h1>
+  <p>The model from the notes (3.2): <code>char name[8]</code>, then (optionally) a 4-byte stack canary, then the 4-byte return address <code>0x0040113a</code>, stored lowest byte first as <code>3a 11 40 00</code>. As in glibc, the canary's first byte is <code>00</code>, so a lone string terminator written over it does not change it. <code>greet()</code> here is the notes' <code>main()</code> written as a function. Memory addresses grow upward on this page.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Controls">
+    <h2>Input</h2>
+    <label for="inp">Name to copy (printable ASCII, up to 16 characters)</label>
+    <input id="inp" type="text" value="Kathmandu" maxlength="40" autocomplete="off" spellcheck="false">
+    <label class="chk"><input id="canary" type="checkbox"> Stack canary (compiler protection)</label>
+    <label for="mode">Copy function</label>
+    <select id="mode">
+      <option value="strcpy">strcpy: no size check</option>
+      <option value="checked">checked copy: reject if too long</option>
+    </select>
+    <div class="grid3">
+      <button id="bStep" class="primary">Step</button>
+      <button id="bAll">Copy all</button>
+      <button id="bReset">Reset</button>
+    </div>
+    <p class="hint">Changing the name, canary or copy function starts again. Step copies one byte; Copy all finishes the copy and the return.</p>
+    <hr>
+    <h2>State</h2>
+    <dl class="state">
+      <dt>bytes to copy</dt><dd id="sLen">-</dd>
+      <dt>next byte i</dt><dd id="sI">-</dd>
+      <dt>return address</dt><dd id="sRet">-</dd>
+    </dl>
+  </section>
+
+  <section class="panel stage" aria-label="Stack frame">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="regions" id="regions"></div>
+    <p class="dir">▲ higher addresses (the copy writes upward from name[0])</p>
+  </section>
+
+  <section class="panel" aria-label="Code">
+    <h2>Running code</h2>
+    <pre id="code"></pre>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const RET = [0x3a, 0x11, 0x40, 0x00];      // 0x0040113a, lowest byte first (as in the notes)
+const CANARY = [0x00, 0x5a, 0x91, 0xc4];   // glibc-style: first byte is zero, so a lone string terminator leaves it unchanged
+const CALLER = 6;                          // bytes of the caller's data drawn above the frame
+const MAXLEN = 16;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const hex = b => b.toString(16).padStart(2, '0');
+const addr = bytes => '0x' + bytes.slice().reverse().map(hex).join('');
+
+// --- pure model, same as call_greet() in the notes ---
+function validate(text) {
+  if (text.length > MAXLEN) return `Use at most ${MAXLEN} characters (you typed ${text.length}).`;
+  if (!/^[\x20-\x7e]*$/.test(text)) return 'Use printable ASCII characters only (letters, digits, symbols, spaces): each must be exactly one byte.';
+  return null;
+}
+function layout(canary) {
+  const regions = [{ id: 'name', title: 'name[8]', size: 8, init: Array(8).fill(0) }];
+  if (canary) regions.push({ id: 'canary', title: 'stack canary', size: 4, init: CANARY.slice() });
+  regions.push({ id: 'ret', title: 'return address', size: 4, init: RET.slice() });
+  regions.push({ id: 'caller', title: "caller's data", size: CALLER, init: [0x10, 0x20, 0x30, 0x40, 0x50, 0x60] });
+  let off = 0;
+  for (const r of regions) { r.start = off; off += r.size; }
+  return regions;
+}
+function simulate(text, canary, mode) {
+  const regions = layout(canary);
+  const mem = regions.flatMap(r => r.init);
+  const data = [...text].map(ch => ch.charCodeAt(0)).concat([0]);   // C string: zero byte at the end
+  if (mode === 'checked' && data.length > 8) return { rejected: true, data, regions, mem };
+  data.forEach((b, i) => { mem[i] = b; });
+  const reg = id => regions.find(r => r.id === id);
+  const slice = r => mem.slice(r.start, r.start + r.size);
+  const ret = slice(reg('ret'));
+  const canaryHit = canary && slice(reg('canary')).some((b, i) => b !== CANARY[i]);
+  const retHit = ret.some((b, i) => b !== RET[i]);
+  const verdict = canaryHit ? 'aborted' : retHit ? 'hijacked' : 'normal';
+  return { rejected: false, data, regions, mem, ret: addr(ret), canaryHit, retHit, verdict };
+}
+
+// --- page state ---
+let st = null;   // { text, canary, mode, sim, i (bytes written), done, checked }
+const CODE = {
+  strcpy: ['void greet(char *input) {', '    char name[8];', '    strcpy(name, input); // unchecked', '    printf("Hello, %s\\n", name);', '    return; // to ret addr', '}'],
+  checked: ['void greet(char *input) {', '    char name[8];', '    if (strlen(input) + 1 > sizeof name)', '        return reject();', '    strcpy(name, input);  // fits', '    return;', '}'],
+};
+function log(t) { $('log').prepend(el('li', '', t)); }
+
+function start() {
+  const text = $('inp').value, err = validate(text);
+  $('inp').setAttribute('aria-invalid', err ? 'true' : 'false');
+  if (err) {
+    st = null; draw(); $('msg').className = 'msg bad'; $('msg').textContent = err + ' Nothing is copied until the input is valid.';
+    $('bStep').disabled = $('bAll').disabled = true; return;
+  }
+  const canary = $('canary').checked, mode = $('mode').value;
+  st = { text, canary, mode, sim: simulate(text, canary, mode), i: 0, checked: false, done: false };
+  st.mem = st.sim.regions.flatMap(r => r.init);
+  $('bStep').disabled = $('bAll').disabled = false;
+  log(`start: "${text}" (${st.sim.data.length} bytes), canary ${canary ? 'on' : 'off'}, ${mode}`);
+  draw();
+}
+
+function step() {
+  if (!st || st.done) return;
+  const s = st.sim;
+  if (st.mode === 'checked' && !st.checked) {
+    st.checked = true;
+    if (s.rejected) { st.done = true; log(`check: ${s.data.length} > 8, rejected`); }
+    else log(`check: ${s.data.length} <= 8, copy allowed`);
+    draw(); return;
+  }
+  if (st.i < s.data.length) {
+    st.mem[st.i] = s.data[st.i];
+    log(`name[${st.i}] = ${s.data[st.i] ? "'" + String.fromCharCode(s.data[st.i]) + "'" : "'\\0'"} (${hex(s.data[st.i])})`);
+    st.i++;
+  } else {
+    st.done = true;
+    log(s.verdict === 'aborted' ? 'return: canary changed, abort' : `return to ${s.ret}`);
+  }
+  draw();
+}
+function all() { if (!st) return; let guard = 100; while (st && !st.done && guard--) step(); }
+
+function regionOf(i) { return st.sim.regions.find(r => i >= r.start && i < r.start + r.size); }
+
+function draw() {
+  const box = $('regions'); box.textContent = '';
+  const regions = st ? st.sim.regions : layout($('canary').checked);
+  const mem = st ? st.mem : regions.flatMap(r => r.init);
+  for (const r of regions) {
+    const d = el('div', 'region');
+    const cur = mem.slice(r.start, r.start + r.size);
+    const changed = cur.some((b, k) => b !== r.init[k]);
+    if (r.id !== 'name' && changed) d.classList.add('damaged');
+    const h = el('h3', '', r.title);
+    let note = `bytes ${r.start}-${r.start + r.size - 1}`;
+    if (r.id === 'ret') note += ` · ${addr(cur)}`;
+    if (r.id !== 'name' && changed) note += ' · OVERWRITTEN';
+    h.append(el('span', '', note));
+    const cells = el('div', 'cells');
+    for (let k = 0; k < r.size; k++) {
+      const i = r.start + k, b = mem[i];
+      const written = st && i < st.i;
+      const c = el('div', 'cell' + (written ? (r.id === 'name' ? ' written' : ' hit') : '') + (st && !st.done && i === st.i && !(st.mode === 'checked' && !st.checked) ? ' cur' : ''));
+      c.append(el('span', 'n', r.id === 'name' ? `[${k}]` : `+${i}`), el('span', 'h', hex(b)),
+        el('span', 'c', written ? (b === 0 ? "'\\0'" : `'${String.fromCharCode(b)}'`) + (r.id === 'name' ? '' : ' !') : ''));
+      c.setAttribute('aria-label', `byte ${i}, ${r.title}, value ${hex(b)}${written && r.id !== 'name' ? ', overwritten' : ''}`);
+      cells.append(c);
+    }
+    d.append(h, cells); box.append(d);
+  }
+  // code and state
+  const mode = st ? st.mode : $('mode').value, lines = CODE[mode];
+  let on = -1;
+  if (st) {
+    if (mode === 'checked' && !st.checked) on = 2;
+    else if (mode === 'checked' && st.sim.rejected) on = 3;
+    else if (!st.done && st.i < st.sim.data.length) on = mode === 'checked' ? 4 : 2;
+    else on = mode === 'checked' ? 5 : 4;
+  }
+  $('code').textContent = '';
+  lines.forEach((t, k) => { const dv = el('div', k === on ? 'on' : '', t); $('code').append(dv); });
+  $('sLen').textContent = st ? `${st.sim.data.length} (${st.text.length} characters + zero byte)` : '-';
+  $('sI').textContent = st ? (st.done ? 'done' : String(st.i)) : '-';
+  $('sRet').textContent = st ? addr(mem.slice(regions.find(r => r.id === 'ret').start, regions.find(r => r.id === 'ret').start + 4)) : '-';
+  if (!st) return;
+  const m = $('msg'), s = st.sim, n = s.data.length;
+  $('bStep').disabled = $('bAll').disabled = st.done;
+  if (mode === 'checked' && st.checked && s.rejected) { m.className = 'msg ok'; m.textContent = `Rejected: ${n} bytes do not fit in 8. Nothing was copied, so the return address is untouched.`; return; }
+  if (!st.done) {
+    m.className = 'msg';
+    if (mode === 'checked' && !st.checked) m.textContent = `First the length check: ${n} bytes (${st.text.length} characters + the zero byte) against sizeof name = 8. Predict the result, then Step.`;
+    else if (st.i === 0) m.textContent = `Ready to copy ${n} bytes into an 8-byte buffer. Predict which bytes land outside name[8], then Step.`;
+    else if (st.i < n) {
+      const r = regionOf(st.i);
+      m.textContent = `Next: byte ${st.i} goes into ${r.title}${r.id === 'name' ? '' : ' (outside the buffer!)'}.`;
+    } else m.textContent = 'All bytes copied. Step once more to return from the function.';
+    return;
+  }
+  if (s.verdict === 'aborted') { m.className = 'msg warn'; m.textContent = '*** stack smashing detected ***: the canary changed, so the program aborts before using the return address. Detected, but still a crash (availability lost).'; }
+  else if (s.verdict === 'hijacked') { m.className = 'msg bad'; m.textContent = `HIJACKED: the function returns to ${s.ret} instead of 0x0040113a. An attacker who picks these bytes chooses where the program jumps.`; }
+  else { m.className = 'msg ok'; m.textContent = st.canary && n === 9 ? 'Returns normally to 0x0040113a: the zero byte landed on the canary\'s first byte, which is already 00, so the canary is unchanged and the check passes.' : n > 8 ? `Returns normally to 0x0040113a, but bytes beyond name[8] were overwritten.` : 'Returns normally to 0x0040113a: everything fitted in name[8].'; }
+}
+
+$('inp').addEventListener('input', start);
+$('canary').addEventListener('change', start);
+$('mode').addEventListener('change', start);
+$('bStep').onclick = step;
+$('bAll').onclick = all;
+$('bReset').onclick = () => { $('inp').value = 'Kathmandu'; $('canary').checked = false; $('mode').value = 'strcpy'; $('log').textContent = ''; start(); };
+start();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const eq = (got, want, what) => { if (got !== want) throw new Error(`${what}: got ${got}, want ${want}`); };
+  const run = (text, canary, mode) => { $('inp').value = text; $('canary').checked = canary; $('mode').value = mode; start(); all(); return st; };
+  // notes: Python output
+  eq(run('Sita', false, 'strcpy').sim.ret, '0x0040113a', 'Sita');
+  eq(st.sim.verdict, 'normal', 'Sita verdict');
+  eq(run('Kathmandu', false, 'strcpy').sim.ret, '0x00400075', 'Kathmandu');   // callout task 1
+  if (!/HIJACKED.*0x00400075/.test($('msg').textContent)) throw new Error('Kathmandu message');
+  eq($('sRet').textContent, '0x00400075', 'Kathmandu drawn return address');
+  eq(run('AAAAAAAAAAAA', false, 'strcpy').sim.ret, '0x41414141', 'AAAA');
+  eq(run('Kathmandu', false, 'checked').sim.rejected, true, 'checked Kathmandu rejected');
+  if (!/10 bytes do not fit/.test($('msg').textContent)) throw new Error('reject message');
+  eq(run('Sita', false, 'checked').sim.verdict, 'normal', 'checked Sita');
+  // off-by-one: 8 letters overflow by the zero byte
+  eq(run('Lalitpur', false, 'strcpy').sim.ret, '0x00401100', 'Lalitpur no canary');
+  eq(run('Lalitpur', true, 'strcpy').sim.verdict, 'normal', 'Lalitpur with canary');  // callout task 2: zero byte lands on the canary's 00
+  eq(st.mem[8], 0x00, 'Lalitpur canary byte still 00');
+  if (!/already 00/.test($('msg').textContent)) throw new Error('Lalitpur canary message');
+  eq(run('Kathmandu', true, 'strcpy').sim.verdict, 'aborted', 'Kathmandu with canary');  // callout task 2
+  if (!/stack smashing/.test($('msg').textContent)) throw new Error('canary message');
+  eq(run('Pokhara', true, 'strcpy').sim.verdict, 'normal', '7 letters fit');
+  eq(run('', false, 'strcpy').sim.verdict, 'normal', 'empty input');
+  // stepping matches copy-all
+  $('inp').value = 'Kathmandu'; $('canary').checked = false; $('mode').value = 'strcpy'; start();
+  for (let k = 0; k < 9; k++) step();
+  eq(st.mem[8], 0x75, 'after 9 steps byte 8'); eq(st.done, false, 'not done after 9');
+  step(); step(); eq(st.done, true, 'done after return');
+  // bad input must not reuse old data
+  $('inp').value = 'Kathmandü'; start();
+  if (st !== null || !$('bStep').disabled) throw new Error('non-ASCII accepted');
+  $('inp').value = 'ABCDEFGHIJKLMNOPQ'; start();
+  if (st !== null) throw new Error('17 characters accepted');
+  $('bReset').click();
+};
+}
+</script>
+</body>
+</html>

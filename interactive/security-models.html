@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bell-LaPadula and Biba: may this subject read or write?</title>
+<meta name="description" content="Give a subject and an object a label (level and compartments). See whether one dominates the other, and whether Bell-LaPadula (confidentiality) and Biba (integrity) allow reading and writing, with the rule that decides.">
+<meta name="topic" content="3.11">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 300px minmax(0, 1fr) 320px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+fieldset { border: 0; padding: 0; margin: 8px 0 0; }
+legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 2px; }
+.chk { display: flex; gap: 8px; align-items: center; padding: 2px 0; color: var(--ink); font-size: 14px; margin: 0; }
+.chk input { width: 18px; height: 18px; margin: 0; }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.examples { display: grid; gap: 6px; }
+.examples button { text-align: left; font-weight: 400; font-size: 13px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.labels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.lab { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.lab .k { font-size: 12px; color: var(--muted); }
+.lab .v { font: 600 14px ui-monospace, monospace; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.card { border-radius: 10px; padding: 10px; border: 2px solid var(--line); }
+.card.yes { border-color: var(--ok); background: var(--ok-soft); }
+.card.no { border-color: var(--bad); background: var(--bad-soft); }
+.card .t { font-size: 12px; color: var(--muted); }
+.card .a { font-size: 18px; font-weight: 700; }
+.card .r { font-size: 13px; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin: 0; white-space: pre-wrap; font: 13px/1.6 ui-monospace, monospace; }
+.log { max-height: 220px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 899px) { .stage { order: -1; } }
+@media (max-width: 420px) { .grid, .labels { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bell-LaPadula and Biba</h1>
+  <p>A label is (level, compartments). Label a <strong>dominates</strong> label b when a's level is at least b's and a has every compartment of b. BLP: no read up, no write down. Biba (same labels read as integrity levels): no read down, no write up. (Pfleeger names Biba's write rule the simple integrity property; in an exam give the rule as well as its name.)</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Labels">
+    <h2>Subject (user or process)</h2>
+    <label for="sLevel">Level</label>
+    <select id="sLevel"></select>
+    <fieldset id="sComp"><legend>Compartments</legend></fieldset>
+    <hr>
+    <h2>Object (file)</h2>
+    <label for="oLevel">Level</label>
+    <select id="oLevel"></select>
+    <fieldset id="oComp"><legend>Compartments</legend></fieldset>
+    <hr>
+    <h2>Cases from the notes</h2>
+    <div class="examples" id="examples"></div>
+  </section>
+
+  <section class="panel stage" aria-label="Decisions">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="labels">
+      <div class="lab"><div class="k">subject</div><div class="v" id="vS"></div></div>
+      <div class="lab"><div class="k">object</div><div class="v" id="vO"></div></div>
+    </div>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <section class="panel" aria-label="Working">
+    <h2>Working</h2>
+    <pre id="calc"></pre>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const LEVELS = ['Unclassified', 'Restricted', 'Confidential', 'Secret', 'Top Secret'];   // as in the notes' code
+const COMPS = ['Nuclear', 'Crypto', 'NATO'];
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+// --- pure model, same as dominates(), blp(), biba() in the notes ---
+const dominates = (a, b) => LEVELS.indexOf(a.level) >= LEVELS.indexOf(b.level) && b.comps.every(c => a.comps.includes(c));
+const blp = (s, o, op) => op === 'read' ? dominates(s, o) : dominates(o, s);
+const biba = (s, o, op) => op === 'read' ? dominates(o, s) : dominates(s, o);
+function relation(s, o) {
+  const so = dominates(s, o), os = dominates(o, s);
+  return so && os ? 'equal' : so ? 'subject dominates object' : os ? 'object dominates subject' : 'incomparable';
+}
+function reason(model, op, ok, rel) {
+  if (rel === 'incomparable') return 'labels are incomparable: neither dominates, so no flow is allowed';
+  if (rel === 'equal') return 'same label: allowed';
+  if (model === 'BLP') return op === 'read' ? (ok ? 'reading down is allowed (simple security)' : 'no read up (simple security property)')
+                                            : (ok ? 'writing up is allowed (*-property)' : 'no write down (*-property)');
+  return op === 'read' ? (ok ? 'reading up is allowed (simple integrity)' : 'no read down (simple integrity property)')
+                       : (ok ? 'writing down is allowed (*-integrity)' : 'no write up (*-integrity property)');
+}
+function decide(s, o) {
+  const rel = relation(s, o), out = [];
+  for (const [model, f] of [['BLP', blp], ['Biba', biba]]) for (const op of ['read', 'write']) {
+    const ok = f(s, o, op); out.push({ model, op, ok, why: reason(model, op, ok, rel) });
+  }
+  return { rel, out };
+}
+const show = l => `(${l.level}, {${l.comps.join(', ')}})`;
+
+// --- building the form ---
+for (const p of ['s', 'o']) {
+  for (const lv of LEVELS) $(p + 'Level').append(el('option', '', lv));
+  for (const c of COMPS) {
+    const lab = el('label', 'chk'), box = el('input'); box.type = 'checkbox'; box.id = p + '_' + c;
+    lab.append(box, document.createTextNode(c)); $(p + 'Comp').append(lab);
+    box.addEventListener('change', () => { update(); log(); });
+  }
+  $(p + 'Level').addEventListener('change', () => { update(); log(); });
+}
+const read = p => ({ level: $(p + 'Level').value, comps: COMPS.filter(c => $(p + '_' + c).checked) });
+function setLabel(p, level, comps) { $(p + 'Level').value = level; for (const c of COMPS) $(p + '_' + c).checked = comps.includes(c); }
+
+const EXAMPLES = [
+  ['Major reads (Confidential, {})', ['Secret', ['Nuclear']], ['Confidential', []]],
+  ['Major reads (Top Secret, {Nuclear})', ['Secret', ['Nuclear']], ['Top Secret', ['Nuclear']]],
+  ['Major vs (Secret, {Crypto})', ['Secret', ['Nuclear']], ['Secret', ['Crypto']]],
+];
+for (const [name, s, o] of EXAMPLES) {
+  const b = el('button', '', name);
+  b.addEventListener('click', () => { setLabel('s', ...s); setLabel('o', ...o); update(); log(); });
+  $('examples').append(b);
+}
+
+let last = null;
+function update() {
+  const s = read('s'), o = read('o'), d = decide(s, o); last = { s, o, ...d };
+  $('vS').textContent = show(s); $('vO').textContent = show(o);
+  $('cards').textContent = '';
+  for (const r of d.out) {
+    const c = el('div', 'card ' + (r.ok ? 'yes' : 'no'));
+    c.append(el('div', 't', `${r.model} · ${r.op}`), el('div', 'a', r.ok ? '✓ Allowed' : '✗ Denied'), el('div', 'r', r.why));
+    $('cards').append(c);
+  }
+  const g = x => d.out.find(r => r.model === x[0] && r.op === x[1]).ok ? 'allowed' : 'denied';
+  $('msg').textContent = `Relation: ${d.rel}. BLP read ${g(['BLP', 'read'])}, write ${g(['BLP', 'write'])}; Biba read ${g(['Biba', 'read'])}, write ${g(['Biba', 'write'])}.`;
+  const lvl = l => LEVELS.indexOf(l.level);
+  $('calc').textContent =
+    `subject ${show(s)}\nobject  ${show(o)}\n\n` +
+    `level: ${s.level} (${lvl(s)}) vs ${o.level} (${lvl(o)})\n` +
+    `subject ⊇ object compartments? ${o.comps.every(c => s.comps.includes(c)) ? 'yes' : 'no'}\n` +
+    `object ⊇ subject compartments? ${s.comps.every(c => o.comps.includes(c)) ? 'yes' : 'no'}\n\n` +
+    `subject dominates object: ${dominates(s, o)}\nobject dominates subject: ${dominates(o, s)}\n→ ${d.rel}`;
+}
+function log() { if (last) $('log').prepend(el('li', '', `${show(last.s)} → ${show(last.o)}: ${last.rel}`)); }
+
+setLabel('s', 'Secret', ['Nuclear']); setLabel('o', 'Confidential', []); update(); log();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const want = (s, o, bR, bW, iR, iW, what) => {
+    setLabel('s', ...s); setLabel('o', ...o); update();
+    const got = ['BLP read', 'BLP write', 'Biba read', 'Biba write'].map(k => last.out.find(r => `${r.model} ${r.op}` === k).ok);
+    if (JSON.stringify(got) !== JSON.stringify([bR, bW, iR, iW])) throw new Error(`${what}: got ${got}`);
+    const shown = [...document.querySelectorAll('#cards .a')].map(e => e.textContent.includes('Allowed'));
+    if (JSON.stringify(shown) !== JSON.stringify(got)) throw new Error(`${what}: cards differ from model`);
+  };
+  // notes code output (read and write for each object)
+  want(['Secret', ['Nuclear']], ['Confidential', []], true, false, false, true, 'callout 1 / notes rows 1 and 3');
+  want(['Secret', ['Nuclear']], ['Top Secret', ['Nuclear']], false, true, true, false, 'notes row 2');
+  want(['Secret', ['Nuclear']], ['Secret', ['Crypto']], false, false, false, false, 'notes row 4 incomparable');
+  if (last.rel !== 'incomparable') throw new Error('relation not incomparable');
+  want(['Secret', []], ['Confidential', ['Crypto']], false, false, false, false, 'callout 2');
+  // try: clerk (Confidential, {Crypto})
+  want(['Confidential', ['Crypto']], ['Unclassified', []], true, false, false, true, 'try a');
+  want(['Confidential', ['Crypto']], ['Secret', ['Crypto']], false, true, true, false, 'try b');
+  want(['Confidential', ['Crypto']], ['Confidential', []], true, false, false, true, 'try c');
+  // equal labels: everything allowed
+  want(['Restricted', ['NATO']], ['Restricted', ['NATO']], true, true, true, true, 'equal');
+  // 3.10 check 1: (Secret, {Crypto}) may not read (Confidential, {Nuclear})
+  want(['Secret', ['Crypto']], ['Confidential', ['Nuclear']], false, false, false, false, '3.10 check');
+  setLabel('s', 'Secret', ['Nuclear']); setLabel('o', 'Confidential', []); update(); $('log').textContent = ''; log();
+};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,360 @@
+{
+  "course": {
+    "title": "Information Security and Ethics",
+    "code": "MCA 154",
+    "slug": "infosec",
+    "objectives": [
+      "Provide a thorough understanding of the issues associated with the design, provision and management of security services for modern communication and information systems.",
+      "Provide the concepts, properties, and functions of computer/information systems security and controls."
+    ]
+  },
+  "class": {
+    "id": "mca-154-infosec",
+    "institution": "",
+    "programme": "MCA",
+    "year": "",
+    "semester": "",
+    "teacher": "",
+    "students": "MCA students who know programming, operating systems, computer networks and DBMS basics; English is a second language for most.",
+    "session_minutes": 60,
+    "exam_pattern": [
+      {
+        "type": "Short answer",
+        "marks": 2,
+        "words": 60
+      },
+      {
+        "type": "Medium answer",
+        "marks": 5,
+        "words": 250
+      },
+      {
+        "type": "Long answer",
+        "marks": 10,
+        "words": 500
+      }
+    ],
+    "notes": "Weekly: 3 theory, 1 tutorial, 2 practical hours. Assessment: internal theory 20, internal practical 20, final theory 60 (total 100). Lab: 1 block cipher (Feistel, DES or AES); 2 RSA; 3 conventional cryptography; 4 authentication (password or Kerberos); 5 software flaw-finding tools (flawfinder, ITS4, PScan, RATS); 6 Nmap port scanner; 7 packet sniffer (Ethereal/Wireshark); 8 transport security using a firewall; 9 application-level security, e-mail with PHP; 10 implementation of IDS."
+  },
+  "options": {
+    "words_per_hour": 900,
+    "answer_key": "separate",
+    "teacher_guide": true,
+    "pdf": true,
+    "interactive_url": "",
+    "style_notes": [
+      "Code examples are Python 3 (standard library only unless a unit needs more), and every output shown comes from actually running the code (checked in unit-NN.verify.py). Lab tools (Nmap, Wireshark/tcpdump, iptables/ufw, RATS/flawfinder, Snort, PHP mail) are shown as commands with expected output; mark [verify] any tool output not actually run here.",
+      "Model answers may use only facts taught in the unit body; every technical term is defined before use; short plain sentences for second-language English readers.",
+      "Syllabus problems decided by the teacher: Unit 4's trailing 'Security in Network: threats, controls, firewalls, IDS, secure e-mail' duplicates Unit 5 - teach it only in Unit 5 and give Unit 4 a short bridge paragraph. Unit 6 covers the general law (Pfleeger: copyright, patents, trade secrets, employee/employer rights, software failures, computer crime); Unit 7 covers data-protection laws with Nepal examples (Electronic Transactions Act 2063, Individual Privacy Act 2075) and the ethics topics, pointing back to Unit 6 for patents/copyright instead of repeating them.",
+      "Syllabus typos to interpret: 'addmens. protection' = memory and address protection; 'Software Flaw Frauding tools' = flaw-finding tools; 'Sniffer program such as Ethernet' = a packet sniffer such as Ethereal (now Wireshark).",
+      "Length: aim for about 130-150% of the word budget and never above 160% as counted by check_unit.py; the extra must be worked examples, code or output, not prose. Keep Key terms to about 18 rows. Mention every figure in the text by number.",
+      "Further reading: cite only the syllabus reference books by title (Pfleeger is the main text for this syllabus's wording; Stamp for cryptography), no chapter numbers, never invent chapter titles."
+    ]
+  },
+  "reference_books": [
+    {
+      "authors": "Charles P. Pfleeger",
+      "title": "Security in Computing",
+      "edition": "Pearson Education"
+    },
+    {
+      "authors": "Mark Stamp",
+      "title": "Information Security: Principles and Practice",
+      "edition": "Wiley"
+    },
+    {
+      "authors": "Michael E. Whitman and Herbert J. Mattord",
+      "title": "Principles of Information Security",
+      "edition": "4th, Thomson/Course Technology, 2012"
+    },
+    {
+      "authors": "Matt Bishop",
+      "title": "Computer Security: Art and Science",
+      "edition": "Addison-Wesley"
+    }
+  ],
+  "units": [
+    {
+      "id": 1,
+      "title": "Introduction",
+      "hours": 3,
+      "status": "passed",
+      "rounds": 1,
+      "review_score": 8.7,
+      "topics": [
+        {
+          "id": "1.1",
+          "title": "The meaning of computer security"
+        },
+        {
+          "id": "1.2",
+          "title": "Computer criminals"
+        },
+        {
+          "id": "1.3",
+          "title": "Methods of defense"
+        },
+        {
+          "id": "1.4",
+          "title": "Elements in computer security"
+        },
+        {
+          "id": "1.5",
+          "title": "Threats in information technology"
+        },
+        {
+          "id": "1.6",
+          "title": "Difference between information security and network security"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Cryptography",
+      "hours": 10,
+      "status": "passed",
+      "rounds": 2,
+      "review_score": 9.0,
+      "topics": [
+        {
+          "id": "2.1",
+          "title": "Substitution ciphers"
+        },
+        {
+          "id": "2.2",
+          "title": "Transpositions"
+        },
+        {
+          "id": "2.3",
+          "title": "Making \"good\" encryption algorithms"
+        },
+        {
+          "id": "2.4",
+          "title": "The Data Encryption Standard"
+        },
+        {
+          "id": "2.5",
+          "title": "The AES encryption algorithm"
+        },
+        {
+          "id": "2.6",
+          "title": "Public key encryption"
+        },
+        {
+          "id": "2.7",
+          "title": "Uses of encryption"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Program Security",
+      "hours": 10,
+      "status": "passed",
+      "rounds": 1,
+      "review_score": 9.0,
+      "topics": [
+        {
+          "id": "3.1",
+          "title": "Secure programs"
+        },
+        {
+          "id": "3.2",
+          "title": "Nonmalicious program errors"
+        },
+        {
+          "id": "3.3",
+          "title": "Viruses and other malicious code"
+        },
+        {
+          "id": "3.4",
+          "title": "Targeted malicious code"
+        },
+        {
+          "id": "3.5",
+          "title": "Controls against program threats"
+        },
+        {
+          "id": "3.6",
+          "title": "Protection in general-purpose operating systems: protected objects and methods of protection"
+        },
+        {
+          "id": "3.7",
+          "title": "Memory and address protection"
+        },
+        {
+          "id": "3.8",
+          "title": "File protection mechanisms"
+        },
+        {
+          "id": "3.9",
+          "title": "User authentication"
+        },
+        {
+          "id": "3.10",
+          "title": "Designing trusted OS: security policies"
+        },
+        {
+          "id": "3.11",
+          "title": "Models of security"
+        },
+        {
+          "id": "3.12",
+          "title": "Trusted OS design"
+        },
+        {
+          "id": "3.13",
+          "title": "Assurance in trusted OS"
+        },
+        {
+          "id": "3.14",
+          "title": "Implementation examples"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Database Security",
+      "hours": 5,
+      "status": "passed",
+      "rounds": 1,
+      "review_score": 8.6,
+      "topics": [
+        {
+          "id": "4.1",
+          "title": "Security requirements"
+        },
+        {
+          "id": "4.2",
+          "title": "Reliability and integrity"
+        },
+        {
+          "id": "4.3",
+          "title": "Sensitive data"
+        },
+        {
+          "id": "4.4",
+          "title": "Inference"
+        },
+        {
+          "id": "4.5",
+          "title": "Multilevel database"
+        },
+        {
+          "id": "4.6",
+          "title": "Proposals for multilevel security"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Security in Networks",
+      "hours": 8,
+      "status": "passed",
+      "rounds": 0,
+      "review_score": 8.7,
+      "topics": [
+        {
+          "id": "5.1",
+          "title": "Threats in network"
+        },
+        {
+          "id": "5.2",
+          "title": "Network security controls"
+        },
+        {
+          "id": "5.3",
+          "title": "Firewalls"
+        },
+        {
+          "id": "5.4",
+          "title": "Intrusion detection systems"
+        },
+        {
+          "id": "5.5",
+          "title": "Secure e-mail"
+        },
+        {
+          "id": "5.6",
+          "title": "Security protocols: TCP/IP model and OSI model"
+        },
+        {
+          "id": "5.7",
+          "title": "Security at the application layer: PGP and S/MIME"
+        },
+        {
+          "id": "5.8",
+          "title": "Security at the transport layer: SSL and TLS"
+        },
+        {
+          "id": "5.9",
+          "title": "Security at the network layer: IPSec"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Administered Security",
+      "hours": 5,
+      "status": "passed",
+      "rounds": 1,
+      "review_score": 8.7,
+      "topics": [
+        {
+          "id": "6.1",
+          "title": "Security planning"
+        },
+        {
+          "id": "6.2",
+          "title": "Risk analysis"
+        },
+        {
+          "id": "6.3",
+          "title": "Organizational security policies"
+        },
+        {
+          "id": "6.4",
+          "title": "Physical security"
+        },
+        {
+          "id": "6.5",
+          "title": "Protecting programs and data"
+        },
+        {
+          "id": "6.6",
+          "title": "Information and the law"
+        },
+        {
+          "id": "6.7",
+          "title": "Rights of employees and employers"
+        },
+        {
+          "id": "6.8",
+          "title": "Software failures"
+        },
+        {
+          "id": "6.9",
+          "title": "Computer crime"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Legal and Ethical Issues",
+      "hours": 4,
+      "status": "passed",
+      "rounds": 1,
+      "review_score": 8.7,
+      "topics": [
+        {
+          "id": "7.1",
+          "title": "Protection of data and information laws"
+        },
+        {
+          "id": "7.2",
+          "title": "Types of ethical issues: personal privacy, access right, harmful actions, patents, copyright, trade secrets, liability, piracy, access costs, data gathering"
+        }
+      ]
+    }
+  ]
+}

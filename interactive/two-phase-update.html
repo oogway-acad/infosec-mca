@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-phase update: crash it and recover</title>
+<meta name="description" content="Step through the two-phase update of a stationery order, cut the power at any step, and press Recover to see why the commit flag and shadow values keep the database consistent. A switch shows what goes wrong if the commit phase recalculates instead of copying.">
+<meta name="topic" content="4.2">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec; --hl: #fff3b0; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b; --hl: #4a4220; --on-accent: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 290px minmax(0, 1fr) 330px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); }
+input[type=number] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.danger { background: var(--bad-soft); border-color: var(--bad); }
+.form { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 6px 8px; align-items: center; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+.steps { list-style: none; margin: 0; padding: 0; font: 13px/1.5 ui-monospace, monospace; }
+.steps li { white-space: pre-wrap; padding: 4px 8px; border-radius: 6px; border-left: 3px solid transparent; }
+.steps li.phase { font: 600 12px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-top: 10px; }
+.steps li.done { color: var(--muted); }
+.steps li.done::before { content: "✓ "; }
+.steps li.next { background: var(--hl); border-left-color: var(--accent); }
+.steps li.next::before { content: "▶ "; }
+.store { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .store { grid-template-columns: 1fr; } }
+.box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.box h3 { margin: 0 0 6px; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td { padding: 3px 4px; border-bottom: 1px solid var(--line); }
+td.n { text-align: right; font-family: ui-monospace, monospace; }
+tr.changed td { background: var(--hl); }
+.flag { margin-top: 12px; padding: 8px 10px; border-radius: 8px; font-weight: 600; }
+.flag.on { background: var(--warn-soft); border: 2px solid var(--warn); }
+.flag.off { background: var(--code-bg); }
+.power { margin-top: 12px; padding: 8px 10px; border-radius: 8px; font-weight: 600; }
+.power.down { background: var(--bad-soft); border: 2px solid var(--bad); }
+.log { max-height: 260px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.chk { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
+.chk input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.chk label { color: var(--ink); font-size: 14px; }
+@media (max-width: 899px) { .stage { order: -1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Two-phase update</h1>
+  <p>A department orders boxes of A4 paper from the college store. Step through the update, cut the power at any step, then recover. (Numbers as in the notes, Unit 4.2.)</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Order">
+    <h2>Order</h2>
+    <div class="btns" style="margin:0 0 12px">
+      <button id="pAcc">Accounts order</button>
+      <button id="pLib">Library order</button>
+    </div>
+    <div class="form">
+      <label for="iStock">Boxes in stock</label><input type="number" id="iStock" min="0" max="99999">
+      <label for="iReorder">Reorder point</label><input type="number" id="iReorder" min="0" max="99999">
+      <label for="iPrice">Price per box (Rs)</label><input type="number" id="iPrice" min="0" max="99999">
+      <label for="iBudget">Department budget (Rs)</label><input type="number" id="iBudget" min="0" max="9999999">
+      <label for="iOrder">Boxes ordered</label><input type="number" id="iOrder" min="1" max="99999">
+    </div>
+    <p class="hint">Whole numbers only. Changing a value starts a new order.</p>
+    <div class="chk"><input type="checkbox" id="naive"><label for="naive">Faulty design: commit phase <em>recalculates</em> stock − order and budget − cost instead of copying the shadow values</label></div>
+    <hr>
+    <div class="btns">
+      <button class="primary" id="bStep">Step</button>
+      <button id="bRun">Run to end</button>
+      <button class="danger" id="bCrash">Cut the power</button>
+      <button id="bRecover">Recover</button>
+    </div>
+    <button id="bReset" style="width:100%;margin-top:8px">Reset this order</button>
+  </section>
+
+  <section class="panel stage" aria-label="Database">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="store">
+      <div class="box">
+        <h3>Permanent records</h3>
+        <table><tbody id="perm"></tbody></table>
+      </div>
+      <div class="box">
+        <h3>Shadow values (intent phase)</h3>
+        <table><tbody id="shadow"></tbody></table>
+      </div>
+    </div>
+    <div id="flag" class="flag off"></div>
+    <div id="power" class="power" hidden></div>
+  </section>
+
+  <section class="panel" aria-label="Steps">
+    <h2>Steps</h2>
+    <ol class="steps" id="steps"></ol>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const PRESETS = {
+  accounts: { stock: 107, reorder: 100, price: 350, accounts: 25000, order: 50 },
+  library: { stock: 57, reorder: 100, price: 350, library: 16000, libraryOrder: 40 },
+};
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const rs = n => 'Rs ' + n.toLocaleString('en-US');
+
+// The steps, numbered as in the notes' example.
+const STEPS = [
+  { id: '1', phase: 'Intent phase', text: '1. commit flag not set?' },
+  { id: '2', text: '2. stock ≥ order?' },
+  { id: '3', text: '3. T-stock = stock − order' },
+  { id: '4', text: '4. cost = order × price; budget ≥ cost? T-budget = budget − cost' },
+  { id: '5', text: '5. T-reorder = T-stock < reorder point' },
+  { id: '6', phase: 'Commit phase', text: '6. write commit flag' },
+  { id: '7a', text: '7. stock := T-stock' },
+  { id: '7b', text: '   budget := T-budget' },
+  { id: '7c', text: '   reorder := T-reorder' },
+  { id: '8', text: '8. print delivery note' },
+  { id: '9', text: '9. remove commit flag' },
+];
+const COMMIT_START = STEPS.findIndex(s => s.id === '7a');
+
+let inp, db, sh, pc, crashed, finished, failed, lastChanged;
+
+function log(t) { $('log').prepend(el('li', '', t)); }
+function msg(t, cls) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t; }
+
+function readInputs() {
+  const ids = ['iStock', 'iReorder', 'iPrice', 'iBudget', 'iOrder'], v = {}, bad = [];
+  for (const id of ids) {
+    const raw = $(id).value.trim(), ok = /^\d{1,7}$/.test(raw) && (id !== 'iOrder' || +raw >= 1);
+    $(id).setAttribute('aria-invalid', ok ? 'false' : 'true');
+    if (ok) v[id] = +raw; else bad.push($(id).previousElementSibling.textContent);
+  }
+  if (bad.length) return { bad };
+  return { stock: v.iStock, reorder: v.iReorder, price: v.iPrice, budget: v.iBudget, order: v.iOrder };
+}
+
+function newOrder() {
+  const r = readInputs();
+  if (r.bad) {
+    inp = null;
+    msg(`Fix: ${r.bad.join(', ')}. Use whole numbers (boxes ordered at least 1). Nothing runs until every box is valid.`, 'bad');
+    draw(); return false;
+  }
+  inp = r;
+  db = { stock: r.stock, budget: r.budget, reorder: 'no', note: 'none', flag: false };
+  sh = { tStock: null, tBudget: null, tReorder: null, cost: null };
+  pc = 0; crashed = false; finished = false; failed = false; lastChanged = null;
+  msg(`New order: ${r.order} boxes. Press Step to begin the intent phase.`);
+  draw(); return true;
+}
+
+// Run the step at pc; returns false if the order is refused.
+function exec() {
+  const s = STEPS[pc], naive = $('naive').checked;
+  lastChanged = null;
+  switch (s.id) {
+    case '1':
+      if (db.flag) { msg('Commit flag is set: another update is half-finished. Recover first.', 'bad'); failed = true; return false; }
+      msg('1. The commit flag is not set: no other update is half-finished.'); break;
+    case '2':
+      if (db.stock < inp.order) { msg(`2. Refused: ${db.stock} boxes in stock < ${inp.order} ordered. Nothing permanent was changed.`, 'bad'); failed = true; return false; }
+      msg(`2. ${db.stock} ≥ ${inp.order}: the order can be met.`); break;
+    case '3':
+      sh.tStock = db.stock - inp.order; lastChanged = 'tStock';
+      msg(`3. T-stock = ${db.stock} − ${inp.order} = ${sh.tStock}. Only the shadow changes.`); break;
+    case '4':
+      sh.cost = inp.order * inp.price;
+      if (db.budget < sh.cost) { msg(`4. Refused: cost ${rs(sh.cost)} is more than the budget ${rs(db.budget)}. Nothing permanent was changed.`, 'bad'); failed = true; return false; }
+      sh.tBudget = db.budget - sh.cost; lastChanged = 'tBudget';
+      msg(`4. Cost = ${inp.order} × ${inp.price} = ${rs(sh.cost)}. T-budget = ${db.budget} − ${sh.cost} = ${rs(sh.tBudget)}.`); break;
+    case '5':
+      sh.tReorder = sh.tStock < inp.reorder ? 'yes' : 'no'; lastChanged = 'tReorder';
+      msg(`5. ${sh.tStock} ${sh.tStock < inp.reorder ? '<' : '≥'} ${inp.reorder}, so T-reorder = ${sh.tReorder}. The intent phase is complete.`); break;
+    case '6':
+      db.flag = true; lastChanged = 'flag';
+      msg('6. Commit flag written: the point of no return (Pfleeger also describes it as the last act of the intent phase). From now on, recovery repeats the commit phase.', 'warn'); break;
+    case '7a': {
+      const before = db.stock;
+      db.stock = naive ? db.stock - inp.order : sh.tStock; lastChanged = 'stock';
+      msg(naive ? `7. (faulty) stock := stock − order = ${before} − ${inp.order} = ${db.stock}.` : `7. stock := T-stock = ${db.stock} (a copy, not a calculation).`, 'warn'); break;
+    }
+    case '7b': {
+      const before = db.budget;
+      db.budget = naive ? db.budget - inp.order * inp.price : sh.tBudget; lastChanged = 'budget';
+      msg(naive ? `7. (faulty) budget := budget − cost = ${before} − ${inp.order * inp.price} = ${db.budget}.` : `7. budget := T-budget = ${rs(db.budget)}.`, 'warn'); break;
+    }
+    case '7c':
+      db.reorder = sh.tReorder; lastChanged = 'reorder';
+      msg(`7. reorder := T-reorder = ${db.reorder}.`, 'warn'); break;
+    case '8':
+      db.note = `${inp.order} boxes`; lastChanged = 'note';
+      msg(`8. Delivery note printed for ${inp.order} boxes (printing it again overwrites the same note).`, 'warn'); break;
+    case '9':
+      db.flag = false; lastChanged = 'flag'; finished = true;
+      msg(`9. Commit flag removed. Done: stock ${db.stock}, budget ${rs(db.budget)}, reorder ${db.reorder}.`, 'ok'); break;
+  }
+  log(`step ${s.id}`);
+  pc++;
+  return true;
+}
+
+function step() {
+  if (!inp || crashed || finished || failed) return;
+  exec(); draw();
+}
+function runAll() {
+  if (!inp || crashed) return;
+  while (!finished && !failed) exec();
+  draw();
+}
+function crash() {
+  if (!inp || crashed || finished || failed) return;
+  crashed = true;
+  log(`POWER CUT before step ${STEPS[pc].id}`);
+  msg(`Power cut before step ${STEPS[pc].id}. The running program is lost; the permanent records, the shadow values and the commit flag stay on disk. Press Recover.`, 'bad');
+  draw();
+}
+function recover() {
+  if (!inp || !crashed) return;
+  crashed = false;
+  if (db.flag) {
+    log('recover: flag set, repeat commit phase');
+    pc = COMMIT_START;
+    while (!finished) exec();
+    msg(`Recovered: the commit flag was set, so the commit phase (steps 7 to 9) was repeated from the shadow values. Stock ${db.stock}, budget ${rs(db.budget)}, reorder ${db.reorder}.` +
+      ($('naive').checked ? ' The faulty design subtracted a second time: the data is now wrong.' : ' The result is the same as without the crash.'), $('naive').checked ? 'bad' : 'ok');
+  } else {
+    log('recover: no flag, discard shadows');
+    sh = { tStock: null, tBudget: null, tReorder: null, cost: null };
+    pc = 0;
+    msg(`Recovered: no commit flag, so nothing permanent had changed. The shadow values were discarded; stock is still ${db.stock}. Press Step to repeat the intent phase.`, 'ok');
+  }
+  draw();
+}
+
+function row(tb, name, val, key) {
+  const tr = el('tr', key === lastChanged ? 'changed' : '');
+  tr.append(el('td', '', name), el('td', 'n', val === null ? '—' : String(val)));
+  tb.append(tr);
+}
+function draw() {
+  $('perm').textContent = ''; $('shadow').textContent = ''; $('steps').textContent = '';
+  for (const [i, s] of STEPS.entries()) {
+    if (s.phase) $('steps').append(el('li', 'phase', s.phase));
+    const cls = !inp ? '' : i < pc ? 'done' : (i === pc && !finished && !failed) ? 'next' : '';
+    $('steps').append(el('li', cls, s.text));
+  }
+  const live = !!inp && !crashed && !finished && !failed;
+  $('bStep').disabled = !live; $('bRun').disabled = !live; $('bCrash').disabled = !live;
+  $('bRecover').disabled = !(inp && crashed);
+  $('power').hidden = !crashed;
+  $('power').className = 'power down'; $('power').textContent = 'Power is off. The program stopped mid-update.';
+  if (!inp) { $('flag').textContent = ''; return; }
+  row($('perm'), 'Stock (boxes)', db.stock, 'stock');
+  row($('perm'), 'Budget (Rs)', db.budget, 'budget');
+  row($('perm'), 'Reorder', db.reorder, 'reorder');
+  row($('perm'), 'Delivery note', db.note, 'note');
+  row($('shadow'), 'T-stock', sh.tStock, 'tStock');
+  row($('shadow'), 'T-budget', sh.tBudget, 'tBudget');
+  row($('shadow'), 'T-reorder', sh.tReorder, 'tReorder');
+  $('flag').className = 'flag ' + (db.flag ? 'on' : 'off');
+  $('flag').textContent = db.flag ? 'Commit flag: SET (commit phase in progress)' : 'Commit flag: not set';
+}
+
+function load(p) {
+  $('iStock').value = p.stock; $('iReorder').value = p.reorder; $('iPrice').value = p.price;
+  $('iBudget').value = p.accounts ?? p.library; $('iOrder').value = p.order ?? p.libraryOrder;
+  $('log').textContent = '';
+  newOrder();
+}
+for (const id of ['iStock', 'iReorder', 'iPrice', 'iBudget', 'iOrder']) $(id).addEventListener('change', () => { $('log').textContent = ''; newOrder(); });
+$('naive').addEventListener('change', () => { log($('naive').checked ? 'faulty design on' : 'faulty design off'); });
+$('pAcc').onclick = () => load(PRESETS.accounts);
+$('pLib').onclick = () => load(PRESETS.library);
+$('bStep').onclick = step; $('bRun').onclick = runAll; $('bCrash').onclick = crash; $('bRecover').onclick = recover;
+$('bReset').onclick = () => { $('log').textContent = ''; newOrder(); };
+load(PRESETS.accounts);
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
+  const state = () => [db.stock, db.budget, db.reorder, db.flag];
+  const stepTo = id => { while (STEPS[pc].id !== id) step(); };
+  $('naive').checked = false;
+  load(PRESETS.accounts); runAll();
+  eq(state(), [57, 7500, 'yes', false], 'Accounts, no crash');
+  // callout: crash right after stock is copied, then recover
+  load(PRESETS.accounts); stepTo('7b');
+  eq([db.stock, db.budget], [57, 25000], 'after stock copied');
+  crash(); if (!$('bStep').disabled) throw new Error('Step allowed while power is off');
+  recover();
+  eq(state(), [57, 7500, 'yes', false], 'crash after 7a, recover');
+  // callout: crash before the commit flag
+  load(PRESETS.accounts); stepTo('6'); crash(); recover();
+  eq([db.stock, db.budget, db.flag, sh.tStock, pc], [107, 25000, false, null, 0], 'crash before flag');
+  runAll(); eq(state(), [57, 7500, 'yes', false], 'rerun after early crash');
+  // faulty design subtracts twice
+  load(PRESETS.accounts); $('naive').checked = true; stepTo('7b'); crash(); recover();
+  eq([db.stock, db.budget], [7, 7500], 'faulty design: stock subtracted twice, budget once');
+  $('naive').checked = false;
+  // notes' try: Library order
+  load(PRESETS.library); stepTo('7b'); crash(); recover();
+  eq(state(), [17, 2000, 'yes', false], 'Library order');
+  // failure cases
+  load(PRESETS.accounts); $('iOrder').value = '200'; newOrder(); runAll();
+  eq([failed, pc, db.stock, db.budget], [true, 1, 107, 25000], 'not enough stock');
+  $('iOrder').value = '80'; newOrder(); runAll();
+  eq([failed, pc, db.stock, db.budget, sh.tStock], [true, 3, 107, 25000, 27], 'over budget');
+  $('iOrder').value = ''; newOrder();
+  if (inp !== null || !$('bStep').disabled) throw new Error('blank input accepted');
+  $('iOrder').value = '-5'; newOrder(); if (inp !== null) throw new Error('negative input accepted');
+  $('iOrder').value = '0'; newOrder(); if (inp !== null) throw new Error('zero order accepted');
+  $('iOrder').value = '2.5'; newOrder(); if (inp !== null) throw new Error('decimal accepted');
+  load(PRESETS.accounts);
+};
+}
+</script>
+</body>
+</html>

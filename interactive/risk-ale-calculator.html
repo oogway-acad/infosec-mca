@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risk analysis: is the control worth its cost?</title>
+<meta name="description" content="The savings cooperative from the notes: edit asset value, exposure factor and rate for three threats, switch controls on and off, and watch SLE, ALE, net benefit and risk leverage change.">
+<meta name="topic" content="6.2">
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dddbd5;
+  --accent: #2f6fdb; --accent-soft: #e3ecfb; --ok: #1f8a4c; --ok-soft: #e1f3e8;
+  --bad: #c8372d; --bad-soft: #fbe4e2; --warn: #96610f; --warn-soft: #fbf0dc;
+  --code-bg: #f1f0ec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+    --accent: #6ea0ff; --accent-soft: #1f2c45; --ok: #4cc584; --ok-soft: #18321f;
+    --bad: #ff6b60; --bad-soft: #3a1d1b; --warn: #e3a94a; --warn-soft: #3a2d15;
+    --code-bg: #18181b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+header { padding: 20px 16px 4px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 32px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { main { grid-template-columns: 320px minmax(0, 1fr) 320px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+label { font-size: 13px; color: var(--muted); }
+input[type=text] { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; }
+input[aria-invalid=true] { border-color: var(--bad); background: var(--bad-soft); }
+button { font: inherit; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.ctl { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ctl:last-child { border-bottom: 0; }
+.ctl input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.ctl label { color: var(--ink); font-size: 14px; cursor: pointer; }
+.tags { display: block; font-size: 12px; color: var(--muted); }
+.threat { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+.threat strong { display: block; font-size: 14px; margin-bottom: 4px; }
+.trio { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 6px; }
+.msg { min-height: 48px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: var(--accent-soft); font-size: 14px; }
+.msg.ok { background: var(--ok-soft); }
+.msg.bad { background: var(--bad-soft); }
+.msg.warn { background: var(--warn-soft); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll table { min-width: 440px; }
+.scroll th, .scroll td { overflow-wrap: normal; }
+@media (max-width: 500px) { table { font-size: 12px; } th, td { padding: 4px 3px; } }
+.narrow-note { display: none; }
+/* phones: drop EF and ARO so ALE after fits without sideways scrolling; the Calculation panel still shows them */
+@media (max-width: 500px) {
+  .scroll table { min-width: 0; }
+  .scroll th:nth-child(2), .scroll td:nth-child(2), .scroll th:nth-child(4), .scroll td:nth-child(4) { display: none; }
+  .narrow-note { display: block; }
+}
+td.n, th.n { text-align: right; font-family: ui-monospace, monospace; white-space: nowrap; }
+td.changed { font-weight: 700; color: var(--ok); }
+.bars { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.bar .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.track { height: 14px; background: var(--code-bg); border-radius: 7px; margin-top: 4px; overflow: hidden; }
+.fill { height: 100%; border-radius: 7px; transition: width .35s ease; }
+.f-ale { background: var(--bad); } .f-cost { background: var(--warn); } .f-red { background: var(--ok); }
+.sum td { font-weight: 600; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; margin: 0; white-space: pre-wrap;
+  font: 13px/1.6 ui-monospace, monospace; }
+.log { max-height: 200px; overflow-y: auto; font: 13px ui-monospace, monospace; margin: 0; padding: 0; list-style: none; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 899px) { .stage { order: -1; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Is the control worth its cost?</h1>
+  <p>The savings cooperative from the notes (6.2). SLE = AV × EF, ALE = SLE × ARO. A control is worth buying when it lowers the ALE by more than it costs. Amounts in rupees; the estimates are teaching numbers.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Controls and estimates">
+    <h2>Controls</h2>
+    <div id="ctlList"></div>
+    <hr>
+    <h2>Estimates (before controls)</h2>
+    <div id="threatList"></div>
+    <p class="hint">AV: whole rupees, 1 to 1,000,000,000. EF: 0 to 1. ARO: 0 to 365 per year. Press Enter or leave the box to recalculate.</p>
+    <button id="bReset" style="width:100%">Reset all</button>
+  </section>
+
+  <section class="panel stage" aria-label="Result">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Threat</th><th class="n">EF</th><th class="n">SLE</th><th class="n">ARO</th><th class="n">ALE before</th><th class="n">ALE after</th></tr></thead>
+        <tbody id="tbl"></tbody>
+      </table>
+    </div>
+    <p class="hint narrow-note">EF and ARO are hidden on this narrow screen; see Calculation below.</p>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="panel" aria-label="Calculation">
+    <h2>Calculation</h2>
+    <pre id="calc"></pre>
+    <hr>
+    <h2>History</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script>
+{ // block scope keeps names out of the browser's globals
+const THREATS = [
+  { id: 'r', name: 'Ransomware', av: 2500000, ef: 0.6, aro: 0.2 },
+  { id: 'd', name: 'Disk failure', av: 2500000, ef: 0.3, aro: 0.2 },
+  { id: 't', name: 'Laptop theft', av: 150000, ef: 1.0, aro: 0.5 },
+];
+// set: the EF or ARO a threat has while the control is on (as in the notes);
+// a control never raises a value: if the student's estimate is already lower, it is kept
+const CONTROLS = [
+  { id: 'backup', name: 'Offline backup, tested monthly', cost: 80000, set: { r: { ef: 0.1 }, d: { ef: 0.05 } } },
+  { id: 'laptop', name: 'Laptop encryption + cable lock', cost: 30000, set: { t: { ef: 0.4 } } },
+  { id: 'monitor', name: 'Monitoring service', cost: 400000, set: { r: { aro: 0.05 } } },
+];
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const rs = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
+const FIELDS = [['av', 'AV (Rs)'], ['ef', 'EF'], ['aro', 'ARO']];
+
+for (const c of CONTROLS) {
+  const row = el('div', 'ctl');
+  const box = el('input'); box.type = 'checkbox'; box.id = 'c_' + c.id;
+  const lab = el('label'); lab.htmlFor = box.id; lab.textContent = c.name;
+  const eff = Object.entries(c.set).map(([t, v]) => {
+    const [k, x] = Object.entries(v)[0];
+    return `${THREATS.find(h => h.id === t).name} ${k.toUpperCase()} → ${x}`;
+  });
+  lab.append(el('span', 'tags', `Rs ${rs(c.cost)} a year · ${eff.join(', ')}`));
+  box.addEventListener('change', () => { log((box.checked ? 'on:  ' : 'off: ') + c.name); update(); });
+  row.append(box, lab); $('ctlList').append(row);
+}
+for (const t of THREATS) {
+  const wrap = el('div', 'threat'); wrap.append(el('strong', '', t.name));
+  const trio = el('div', 'trio');
+  for (const [k, label] of FIELDS) {
+    const cell = el('div'); const lab = el('label', '', label); lab.htmlFor = `i_${t.id}_${k}`;
+    const inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.id = `i_${t.id}_${k}`;
+    inp.addEventListener('change', () => { log(`${t.name} ${k.toUpperCase()} = ${inp.value.trim() || '(blank)'}`); update(); });
+    cell.append(lab, inp); trio.append(cell);
+  }
+  wrap.append(trio); $('threatList').append(wrap);
+}
+
+function log(text) { $('log').prepend(el('li', '', text.slice(0, 80))); }
+function chosen() { return CONTROLS.filter(c => $('c_' + c.id).checked); }
+
+function readInputs() {
+  const est = {}, bad = [];
+  for (const t of THREATS) {
+    est[t.id] = {};
+    for (const [k] of FIELDS) {
+      const inp = $(`i_${t.id}_${k}`), raw = inp.value.trim().replace(/,/g, '');
+      let ok = /^\d+(\.\d+)?$/.test(raw) || /^\.\d+$/.test(raw);
+      const v = Number(raw);
+      if (ok) ok = k === 'av' ? Number.isInteger(v) && v >= 1 && v <= 1e9 : k === 'ef' ? v <= 1 : v <= 365;
+      inp.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      if (ok) est[t.id][k] = v; else bad.push(`${t.name} ${k.toUpperCase()}`);
+    }
+  }
+  return { est, bad };
+}
+
+// same rounding as the Python code in the notes: SLE = round(AV*EF), ALE = round(SLE*ARO);
+// Python's round() sends exact halves to the even number, so this does too
+const pyRound = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
+function compute(est, ctrls) {
+  const rows = THREATS.map(t => {
+    const b = est[t.id], a = { ...b };
+    for (const c of ctrls) for (const [k, v] of Object.entries(c.set[t.id] || {})) a[k] = Math.min(a[k], v);
+    const sle0 = pyRound(b.av * b.ef), ale0 = pyRound(sle0 * b.aro);
+    const sle1 = pyRound(a.av * a.ef), ale1 = pyRound(sle1 * a.aro);
+    return { t, b, a, sle0, ale0, sle1, ale1 };
+  });
+  const before = rows.reduce((s, r) => s + r.ale0, 0), after = rows.reduce((s, r) => s + r.ale1, 0);
+  const cost = ctrls.reduce((s, c) => s + c.cost, 0), reduction = before - after;
+  return { rows, before, after, cost, reduction, net: reduction - cost,
+           leverage: cost ? Math.round(reduction / cost * 100) / 100 : null };
+}
+
+let last = null;
+function update() {
+  const { est, bad } = readInputs(), ctrls = chosen();
+  $('tbl').textContent = ''; $('bars').textContent = '';
+  const msg = $('msg');
+  if (bad.length) {
+    last = null;
+    msg.className = 'msg bad';
+    msg.textContent = `Fix: ${bad.join(', ')}. Nothing is calculated until every box is valid.`;
+    $('calc').textContent = 'ALE cannot be computed: invalid input';
+    return;
+  }
+  const r = compute(est, ctrls); last = r;
+  for (const x of r.rows) {
+    const tr = el('tr');
+    const efCell = el('td', 'n' + (x.a.ef !== x.b.ef ? ' changed' : ''), x.a.ef !== x.b.ef ? `${x.b.ef} → ${x.a.ef}` : String(x.b.ef));
+    const aroCell = el('td', 'n' + (x.a.aro !== x.b.aro ? ' changed' : ''), x.a.aro !== x.b.aro ? `${x.b.aro} → ${x.a.aro}` : String(x.b.aro));
+    tr.append(el('td', '', x.t.name), efCell, el('td', 'n', rs(x.sle1)), aroCell, el('td', 'n', rs(x.ale0)),
+              el('td', 'n' + (x.ale1 !== x.ale0 ? ' changed' : ''), rs(x.ale1)));
+    $('tbl').append(tr);
+  }
+  const sum = el('tr', 'sum');
+  sum.append(el('td', '', 'Total'), el('td'), el('td'), el('td'), el('td', 'n', rs(r.before)), el('td', 'n', rs(r.after)));
+  $('tbl').append(sum);
+  const max = Math.max(r.before, r.cost, 1);
+  for (const [label, v, cls] of [['ALE after controls', r.after, 'f-ale'], ['ALE reduction', r.reduction, 'f-red'], ['Control cost per year', r.cost, 'f-cost']]) {
+    const b = el('div', 'bar'), top = el('div', 'top');
+    top.append(el('span', '', label), el('span', '', 'Rs ' + rs(v)));
+    const track = el('div', 'track'), fill = el('div', 'fill ' + cls);
+    fill.style.width = (100 * Math.max(v, 0) / max) + '%'; track.append(fill); b.append(top, track); $('bars').append(b);
+  }
+  if (!ctrls.length) {
+    msg.className = 'msg';
+    msg.textContent = `No controls. Total ALE is Rs ${rs(r.before)} a year. Switch on a control to see what it saves.`;
+  } else if (r.net > 0) {
+    msg.className = 'msg ok';
+    msg.textContent = `Worth it: saves Rs ${rs(r.reduction)} a year for Rs ${rs(r.cost)}. Net benefit +Rs ${rs(r.net)}; risk leverage ${r.leverage.toFixed(2)} (above 1).`;
+  } else {
+    msg.className = 'msg bad';
+    msg.textContent = `Not worth it: saves Rs ${rs(r.reduction)} a year but costs Rs ${rs(r.cost)}. Net benefit ${r.net < 0 ? '' : '+'}Rs ${rs(r.net)}; risk leverage ${r.leverage.toFixed(2)} (1 or below).`;
+  }
+  $('calc').textContent = r.rows.map(x => `${x.t.name}: ${rs(x.a.av)} × ${x.a.ef} = ${rs(x.sle1)}; × ${x.a.aro} = ${rs(x.ale1)}`).join('\n')
+    + `\n\nreduction = ${rs(r.before)} − ${rs(r.after)} = ${rs(r.reduction)}`
+    + `\nnet benefit = ${rs(r.reduction)} − ${rs(r.cost)} = ${rs(r.net)}`
+    + `\nrisk leverage = ${r.cost ? `${rs(r.reduction)} / ${rs(r.cost)} = ${r.leverage.toFixed(2)}` : 'no cost, not defined'}`;
+}
+
+function reset() {
+  for (const c of CONTROLS) $('c_' + c.id).checked = false;
+  for (const t of THREATS) for (const [k] of FIELDS) $(`i_${t.id}_${k}`).value = k === 'av' ? t.av.toLocaleString('en-US') : String(t[k]);
+  $('log').textContent = ''; log('reset: no controls, estimates from the notes');
+  update();
+}
+$('bReset').onclick = reset;
+reset();
+
+// Run by the skill's interactive.py check; throws if the page is wrong.
+window.selfTest = async () => {
+  const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
+  const set = ids => { for (const c of CONTROLS) $('c_' + c.id).checked = ids.includes(c.id); update(); };
+  const key = () => [last.before, last.after, last.reduction, last.cost, last.net, last.leverage];
+  reset();
+  same(last.rows.map(x => [x.sle0, x.ale0]), [[1500000, 300000], [750000, 150000], [150000, 75000]], 'notes code output');
+  same([last.before, last.net], [525000, 0], 'no controls');
+  set(['backup']);                                  // notes step 6 and the callout's first prediction
+  same(key(), [525000, 150000, 375000, 80000, 295000, 4.69], 'backup only');
+  set(['laptop']);                                  // notes step 6, laptop
+  same(key(), [525000, 480000, 45000, 30000, 15000, 1.5], 'laptop only');
+  set(['monitor']);                                 // notes try
+  same(key(), [525000, 300000, 225000, 400000, -175000, 0.56], 'monitoring only');
+  if (!/Not worth it/.test($('msg').textContent)) throw new Error('monitoring verdict wrong');
+  set(['backup', 'monitor']);                       // the callout's second prediction: net falls
+  same(key(), [525000, 112500, 412500, 480000, -67500, 0.86], 'backup + monitoring');
+  set([]); $('i_r_ef').value = '1.5'; update();     // bad input must not reuse old data
+  if (last !== null || !/Fix: Ransomware EF/.test($('msg').textContent)) throw new Error('EF above 1 accepted');
+  $('i_r_ef').value = '0.6'; $('i_t_av').value = ''; update();
+  if (last !== null) throw new Error('blank AV accepted');
+  $('i_t_av').value = '<b>9</b>'; update();
+  if (last !== null) throw new Error('markup accepted');
+  $('i_t_av').value = '150000'; $('i_d_aro').value = '-1'; update();
+  if (last !== null) throw new Error('negative ARO accepted');
+  reset(); $('i_r_ef').value = '0.05'; set(['backup']);   // control must not raise a lower estimate
+  if (last.rows[0].a.ef !== 0.05 || last.rows[0].ale1 !== last.rows[0].ale0) throw new Error('control raised EF');
+  reset();
+};
+}
+</script>
+</body>
+</html>
