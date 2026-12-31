@@ -1,0 +1,2659 @@
+{
+ "unit": 2,
+ "notes": "Unit 2: Cryptography. 10 sessions of 60 minutes. Sessions 1-3: classical ciphers (Caesar, Vigenère, one-time pad, transposition). Session 4: what makes a good cipher. Sessions 5-6: Feistel, DES and 3DES. Session 7: AES. Session 8: modes, RSA. Session 9: Diffie-Hellman, hashes and MACs. Session 10: signatures, PKI and the case study. Labs: Lab 1 after session 4, Lab 3 after session 7, Lab 2 after session 8.",
+ "map_notes": "Show the plan. Unit 1 named the threats; this unit supplies the main technical control: encryption against interception, and hashes, MACs and signatures against modification and fabrication.",
+ "sessions": [
+  {
+   "title": "The encryption model, Caesar and frequency analysis",
+   "topics": "2.1",
+   "objectives": [
+    "Use the words plaintext, ciphertext, key and cipher",
+    "Encrypt and decrypt with the Caesar cipher",
+    "Break a Caesar cipher by frequency analysis"
+   ],
+   "notes": "Session 1 of 10 (60 min). Today: the basic model of encryption, the Caesar and monoalphabetic ciphers, and how letter counts break them. Put a fixed strip A = 0, B = 1 ... Z = 25 on the board for sessions 1-3.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Before you start",
+     "questions": [
+      "A student reads a classmate's marks on the screen of an unlocked lab computer. Which C-I-A goal is broken, and which threat class (Unit 1) is this?",
+      "In Unit 1 a hash fingerprint detected a changed mark. Why did the fingerprint have to be stored where the attacker could not change it?",
+      "Work out 17 mod 5, 1011 ⊕ 0110 (XOR) and gcd(12, 18)."
+     ],
+     "answers": [
+      "Confidentiality; interception.",
+      "A hash has no key, so anyone can compute it. An attacker who changes the marks could store a new matching hash.",
+      "17 mod 5 = 2; 1011 ⊕ 0110 = 1101; gcd(12, 18) = 6."
+     ],
+     "notes": "~5 min. Students answer on paper from memory, then compare with a neighbour. Take answers from the room. Q2 matters: today's unit fixes this weakness with keys (MACs in session 9). Q3: XOR gives 1 where the bits differ."
+    },
+    {
+     "type": "bigidea",
+     "title": "Your secrets cross networks you do not own",
+     "tag": "The big picture",
+     "statement": "When you pay with **eSewa** or chat on **WhatsApp**, your data passes Wi-Fi routers, telecom companies and foreign servers. Any of them could **read** or **change** it.",
+     "sub": "Unit 1 called these threats *interception* and *modification*. Cryptography is the main control.",
+     "notes": "~2 min. Hook. Ask: who can see your eSewa payment on its way to the server? (Hostel Wi-Fi owner, the ISP, servers abroad.) Cryptography also proves who sent a message: the digital signature from the SolarWinds case in Unit 1."
+    },
+    {
+     "type": "diagram",
+     "title": "The map of Unit 2",
+     "tag": "Figure 2.1",
+     "mermaid": "mindmap\n  root((Cryptography))\n    Classical ciphers\n      Caesar, Vigenère\n      One-time pad\n      Transposition\n    Good algorithms\n      Confusion and diffusion\n    Block ciphers\n      DES and Feistel\n      3DES, AES\n    Public key\n      RSA\n      Diffie-Hellman\n    Uses\n      Hashes and MACs\n      Signatures, PKI",
+     "caption": "Figure 2.1: from pencil-and-paper ciphers to the algorithms inside your phone.",
+     "notes": "~3 min. Walk round the map once. The old ciphers matter because their weaknesses explain the design of the modern ones. We compute with small numbers by hand, then run the real algorithms in Python, as in the lab."
+    },
+    {
+     "type": "concept",
+     "title": "Plaintext, ciphertext, key",
+     "tag": "2.1 · Figure 2.2",
+     "points": [
+      "**Plaintext** in, **ciphertext** out",
+      "**Cipher** = the method (the lock design)",
+      "**Key** = the secret that controls it",
+      "**Cryptanalysis** = breaking it without the key",
+      "Kerckhoffs: only the **key** is secret"
+     ],
+     "mermaid": "flowchart TB\n  P[Plaintext] --> E[Encrypt with key]\n  E --> C[Ciphertext]\n  C --> D[Decrypt with key]\n  D --> P2[Plaintext]\n  C -. reads .-> Eve[Eve]",
+     "notes": "~4 min. Encryption turns plaintext into ciphertext; decryption turns it back. The cipher is the lock design that everyone may know; the key is your own key. Sender and receiver are Asha and Bikash; the eavesdropper is Eve. Kerckhoffs in one sentence: a cipher must stay secure even if everything except the key is public (more in session 4)."
+    },
+    {
+     "type": "table",
+     "title": "Caesar: shift every letter by k",
+     "tag": "2.1 · The Caesar cipher",
+     "lead": "C = (P + k) mod 26 and P = (C − k) mod 26, with A = 0 … Z = 25",
+     "headers": [
+      "Plain",
+      "P",
+      "P + 3",
+      "mod 26",
+      "Cipher"
+     ],
+     "rows": [
+      [
+       "A",
+       "0",
+       "3",
+       "3",
+       "D"
+      ],
+      [
+       "T",
+       "19",
+       "22",
+       "22",
+       "W"
+      ],
+      [
+       "W",
+       "22",
+       "25",
+       "25",
+       "Z"
+      ],
+      [
+       "N",
+       "13",
+       "16",
+       "16",
+       "Q"
+      ],
+      [
+       "Z",
+       "25",
+       "28",
+       "2",
+       "C"
+      ]
+     ],
+     "mono": [
+      1,
+      2,
+      3
+     ],
+     "highlight_rows": [
+      5
+     ],
+     "caption": "ATTACK AT DAWN with k = 3 gives DWWDFN DW GDZQ. Only 25 useful keys: brute force.",
+     "notes": "~4 min. Work two letters with the class. W (22) + 3 = 25 = Z; N (13) + 3 = 16 = Q. The last row shows the wrap: Z (25) + 3 = 28, minus 26 = 2 = C. Students often forget to subtract 26, or number letters from 1. Only 25 useful keys (shift 0 changes nothing), so Eve tries them all: a brute-force attack, microseconds on a computer."
+    },
+    {
+     "type": "bigidea",
+     "title": "Monoalphabetic: 26! keys, still weak",
+     "tag": "2.1 · The monoalphabetic cipher",
+     "statement": "One fixed mixed-up alphabet is the key: **26! ≈ 4 × 10²⁶ ≈ 2⁸⁸** keys. Brute force is hopeless.",
+     "sub": "Yet it is broken in minutes, because it keeps the **letter frequencies** of the language.",
+     "notes": "~3 min. Any of 26 letters can stand for A, any of the remaining 25 for B, and so on: 26 × 25 × ... × 1. Ask: if brute force is hopeless, how can it be broken in minutes? Let students guess before the next slide."
+    },
+    {
+     "type": "concept",
+     "title": "Frequency analysis",
+     "tag": "2.1 · Breaking substitution",
+     "points": [
+      "English: **E** about 12% of letters",
+      "Then T, A, O, I, N",
+      "Every E becomes the **same** cipher letter",
+      "So the commonest cipher letter is probably E",
+      "Described by al-Kindi, 9th century"
+     ],
+     "code": "Commonest letters in English:\n\nE  ############  about 12%\nT  #########\nA  ########\nO  ########\nI  #######\nN  #######",
+     "split": 0.5,
+     "notes": "~4 min. A monoalphabetic cipher turns every E into the same ciphertext letter, so that letter is also the most common. Comparing letter counts with the language's known frequencies is frequency analysis. The bars here only show the order (E, T, A, O, I, N); only the 12% for E is from the notes. Arab scholars, notably al-Kindi, described it more than a thousand years ago (the notes mark this date [verify])."
+    },
+    {
+     "type": "activity",
+     "title": "Count the letters",
+     "tag": "2.1 · Worked example",
+     "mode": "pairs",
+     "minutes": 5,
+     "task": "Eve intercepts this message in a college office. Count the letters. Which letter dominates? What shift does that suggest?",
+     "code": "ZVOKCO COXN DRO OHKW ZKZOB DY DRO\nZBSXMSZKV LOPYBO DRO WOODSXQ YX PBSNKI",
+     "notes": "~5 min. Pairs count the O's before you show step 1. Expected: O appears 12 times; no other letter appears more than 5 times. Do not give the shift yet; ask for a guess."
+    },
+    {
+     "type": "algorithm",
+     "title": "Breaking the Caesar cipher in four steps",
+     "tag": "2.1 · Worked example",
+     "steps": [
+      "**Count the letters.** O appears 12 times; no other more than 5.",
+      "**Find the shift.** O = 14, E = 4, so k = 14 − 4 = 10.",
+      "**Decrypt with k = 10.** ZVOKCO becomes PLEASE.",
+      "**Check.** Plain English, so the guess was right. If not, try O → T, then O → A."
+     ],
+     "points": [
+      "Message: PLEASE SEND THE EXAM PAPER TO THE PRINCIPAL BEFORE THE MEETING ON FRIDAY",
+      "Longer messages make it easier"
+     ],
+     "notes": "~5 min. Go through the steps; students check ZVOKCO themselves: Z (25) − 10 = 15 = P, V (21) − 10 = 11 = L, O − 10 = E. The same counting breaks any monoalphabetic cipher; it just needs more guesses."
+    },
+    {
+     "type": "code",
+     "title": "Frequency analysis in Python",
+     "tag": "2.1 · Lab code",
+     "code": "from collections import Counter\n\nABC = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n\ndef caesar(text, k):\n    return \"\".join(ABC[(ABC.index(c) + k) % 26]\n                   if c in ABC else c for c in text)\n\nsecret = caesar(\"PLEASE SEND THE EXAM PAPER ...\", 10)\ntop = Counter(c for c in secret\n              if c in ABC).most_common(1)[0][0]\nk = (ABC.index(top) - ABC.index(\"E\")) % 26\nprint(\"most common:\", top, \"-> key\", k)\nprint(caesar(secret, -k))",
+     "highlight": [
+      6,
+      11,
+      12
+     ],
+     "callouts": [
+      "`% 26` wraps Z back to A",
+      "Guess: commonest letter = E",
+      "Prints: most common: O -> key 10",
+      "Then the plaintext"
+     ],
+     "notes": "~5 min. Shortened from the notes (the full message is in the notes; '...' stands for the rest). Line 6: shift with mod 26. Line 11: find the commonest letter. Line 12: the key is its distance from E. Output: 'most common: O -> key 10', then PLEASE SEND THE EXAM PAPER... Students run it in the lab and change the message or shift."
+    },
+    {
+     "type": "activity",
+     "title": "Interactive: classical ciphers, part 1",
+     "tag": "2.1 · classical-ciphers.html",
+     "mode": "class",
+     "minutes": 10,
+     "steps": [
+      "Caesar, shift 3, type `ATTACK AT DAWN`. **Predict the first word**, then press **Encrypt**.",
+      "Paste the exam-paper ciphertext. Press **Try all 26 Caesar keys**.",
+      "Who spots PLEASE first? Which key was it?"
+     ],
+     "notes": "~10 min. Open interactive/classical-ciphers.html. Step 1: the class predicts DWWDFN before you press Encrypt. Step 2: brute force on screen: 26 lines, one of them is English. PLEASE appears at key 10. Point out the frequency bars: the Caesar ciphertext has the same shape as English, just moved."
+    },
+    {
+     "type": "warning",
+     "title": "Many keys do not make a cipher strong",
+     "tag": "2.1 · Common mistake",
+     "wrong": {
+      "text": "\"The monoalphabetic cipher has about **2⁸⁸** keys, more than DES, so it is strong.\""
+     },
+     "right": {
+      "text": "Many keys stop only **brute force**. A newspaper puzzle-solver still breaks it. A strong cipher must also **hide the patterns** of the language."
+     },
+     "notes": "~4 min. Ask first: 2^88 keys is more than DES's 2^56 keys, so why is it weak? Expected: each plaintext letter always maps to the same cipher letter, so frequencies show through. Key idea of 2.1: a cipher that keeps the letter patterns is broken by frequency analysis, however many keys it has."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Cipher = method; **key** = the secret",
+      "Caesar: C = (P + k) mod 26, only 25 keys",
+      "Monoalphabetic: 26! ≈ 2⁸⁸ keys",
+      "Both keep letter frequencies: **frequency analysis**",
+      "Many keys do not mean a strong cipher"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Decrypt `PHHW` (Caesar, k = 3).",
+      "Why does frequency analysis beat 2⁸⁸ keys?"
+     ],
+     "answers": [
+      "MEET.",
+      "It never tries keys. The cipher maps each letter to one fixed letter, so the commonest cipher letter is probably E; the letter patterns give the key away."
+     ],
+     "notes": "~5 min. Collect the slips. If many forget to subtract (P − 3), redo one letter in the next starter."
+    }
+   ]
+  },
+  {
+   "title": "Vigenère and the one-time pad",
+   "topics": "2.1",
+   "objectives": [
+    "Encrypt with the Vigenère cipher",
+    "Explain why the one-time pad is perfectly secret",
+    "Explain why a pad must never be reused"
+   ],
+   "notes": "Session 2 of 10 (60 min). Today: hiding letter frequencies with many alphabets (Vigenère), then the only perfect cipher, the one-time pad, and why it is hard to use. Keep the A = 0 ... Z = 25 strip on the board.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Before you start",
+     "questions": [
+      "Decrypt `KHOR` (Caesar, k = 3).",
+      "Why does Caesar fall to brute force?"
+     ],
+     "answers": [
+      "HELO (K − 3 = H, H − 3 = E, O − 3 = L, R − 3 = O).",
+      "It has only 25 useful keys, so Eve can try them all in seconds."
+     ],
+     "notes": "~5 min. Students work alone, then compare. Check that they subtract 3 and wrap round if needed."
+    },
+    {
+     "type": "concept",
+     "title": "Vigenère: a different shift for each letter",
+     "tag": "2.1 · The Vigenère cipher",
+     "points": [
+      "Repeat a **keyword** under the message",
+      "Shift each letter by the key letter above",
+      "Cᵢ = (Pᵢ + key letter) mod 26",
+      "Keyword repeats every m letters",
+      "Several alphabets: **polyalphabetic**"
+     ],
+     "code": "Plain:  A T T A C K A T D A W N\nKey:    L E M O N L E M O N L E\nCipher: ? ? ? ? ? ? ? ? ? ? ? ?",
+     "split": 0.45,
+     "notes": "~4 min. The Vigenère cipher (16th century) hides frequencies by using a different shift for each letter. Write the key under the message on the board. Ask: what does the first A become? (A + L = 0 + 11 = 11 = L.)"
+    },
+    {
+     "type": "table",
+     "title": "Vigenère with the keyword LEMON",
+     "tag": "2.1 · Worked example",
+     "headers": [
+      "Plain",
+      "Key",
+      "Sum",
+      "mod 26",
+      "Cipher"
+     ],
+     "rows": [
+      [
+       "A (0)",
+       "L (11)",
+       "11",
+       "11",
+       "L"
+      ],
+      [
+       "T (19)",
+       "E (4)",
+       "23",
+       "23",
+       "X"
+      ],
+      [
+       "T (19)",
+       "M (12)",
+       "31",
+       "5",
+       "F"
+      ],
+      [
+       "A (0)",
+       "O (14)",
+       "14",
+       "14",
+       "O"
+      ],
+      [
+       "C (2)",
+       "N (13)",
+       "15",
+       "15",
+       "P"
+      ]
+     ],
+     "reveal": true,
+     "caption": "Predict each cipher letter before it appears.",
+     "notes": "~8 min. Before each row, the class calls out the cipher letter. Row 3: 31 − 26 = 5 = F. Then point at the two T's: the same plaintext letter gave X and F, so simple letter counts no longer work. The rest is done the same way: ATTACKATDAWN with key LEMON gives LXFOPVEFRNHR. Write it on the board after the last row."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: Vigenère",
+     "tag": "2.1 · Try it",
+     "mode": "individual",
+     "minutes": 7,
+     "task": "Encrypt `SECURITY` with key `KEY`. First two letters: S (18) + K (10) = 28 − 26 = 2 (**C**), E (4) + E (4) = 8 (**I**). Finish the other six.",
+     "notes": "~7 min. Alone for 5 minutes, then compare with a neighbour. Walk round and look for missing '− 26'."
+    },
+    {
+     "type": "table",
+     "title": "Check: SECURITY with key KEY",
+     "tag": "2.1 · Try it",
+     "headers": [
+      "",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+     ],
+     "rows": [
+      [
+       "Plain",
+       "S",
+       "E",
+       "C",
+       "U",
+       "R",
+       "I",
+       "T",
+       "Y"
+      ],
+      [
+       "Key",
+       "K",
+       "E",
+       "Y",
+       "K",
+       "E",
+       "Y",
+       "K",
+       "E"
+      ],
+      [
+       "Cipher",
+       "C",
+       "I",
+       "A",
+       "E",
+       "V",
+       "G",
+       "D",
+       "C"
+      ]
+     ],
+     "highlight_rows": [
+      3
+     ],
+     "caption": "Answer: CIAEVGDC. For example, C (2) + Y (24) = 26 − 26 = 0 (A).",
+     "notes": "~1 min. Students check their own answer. U (20) + K (10) = 30 − 26 = 4 (E); Y (24) + E (4) = 28 − 26 = 2 (C)."
+    },
+    {
+     "type": "activity",
+     "title": "Interactive: classical ciphers, part 2",
+     "tag": "2.1 · classical-ciphers.html",
+     "mode": "class",
+     "minutes": 7,
+     "steps": [
+      "Vigenère, key `LEMON`, type `ATTACKATDAWN`.",
+      "**Predict** what the two T's become, then encrypt.",
+      "Compare the frequency bars with the Caesar ones."
+     ],
+     "notes": "~7 min. Expected: X and F. The Caesar bars had the shape of English, only moved; the Vigenère bars are flatter. Then: Vigenère was called unbreakable for three centuries, but once Eve finds the key length m, every m-th letter is a Caesar cipher that frequency analysis breaks (Babbage and Kasiski, 19th century; the notes mark this [verify])."
+    },
+    {
+     "type": "bigidea",
+     "title": "The one-time pad",
+     "tag": "2.1 · Definition",
+     "statement": "A **one-time pad** uses a **truly random** key, at least as long as the message, used **only once**.",
+     "sub": "Shannon (1949): **perfect secrecy**. The ciphertext gives no information about the plaintext.",
+     "notes": "~2 min. It is a Vigenère cipher with an endless random key. On computers it is done with bits and XOR: ciphertext = plaintext XOR key."
+    },
+    {
+     "type": "table",
+     "title": "Why the pad is perfect",
+     "tag": "2.1 · One-time pad",
+     "headers": [
+      "Ciphertext",
+      "Key",
+      "Plaintext"
+     ],
+     "rows": [
+      [
+       "EQNVZ",
+       "XMCKL (real key)",
+       "HELLO"
+      ],
+      [
+       "EQNVZ",
+       "TQURI (Eve's guess)",
+       "LATER"
+      ]
+     ],
+     "mono": [
+      0
+     ],
+     "reveal": true,
+     "caption": "Every plaintext of the same length is equally possible.",
+     "notes": "~3 min. HELLO with key XMCKL gives EQNVZ. Before row 2 appears, ask: could EQNVZ mean something else? With the key TQURI it becomes LATER, an equally sensible word. Without the real key Eve cannot tell which is right; trying all keys just lists every five-letter word."
+    },
+    {
+     "type": "code",
+     "title": "One-time pad with XOR",
+     "tag": "2.1 · Lab code",
+     "code": "msg = b\"HI\"\nkey = bytes([0b10110010, 0b01101100])   # random, used once\nct = bytes(m ^ k for m, k in zip(msg, key))\nfor name, data in [(\"message\", msg), (\"key\", key),\n                   (\"cipher\", ct)]:\n    print(f\"{name:8}\", \" \".join(f\"{b:08b}\" for b in data))\nprint(\"decrypted:\", bytes(c ^ k for c, k in zip(ct, key)))",
+     "highlight": [
+      3,
+      7
+     ],
+     "callouts": [
+      "message 01001000 01001001",
+      "cipher  11111010 00100101",
+      "x ⊕ k ⊕ k = x: same step decrypts",
+      "Reuse: C₁ ⊕ C₂ = P₁ ⊕ P₂ (fatal)"
+     ],
+     "notes": "~4 min. Run it. Each cipher bit is 1 exactly where the message bit and key bit differ. XOR is its own inverse, so line 7 decrypts with the same operation and prints b'HI'. Why reuse is fatal: if one pad encrypts two messages, Eve XORs the two ciphertexts, the keys cancel, and plaintext XOR plaintext falls to frequency methods. Soviet messages reused pads in the 1940s and the American VENONA project read many of them (the notes mark this [verify])."
+    },
+    {
+     "type": "table",
+     "title": "Four classical ciphers",
+     "tag": "2.1 · Comparison",
+     "headers": [
+      "Cipher",
+      "Key",
+      "Number of keys",
+      "Main weakness"
+     ],
+     "rows": [
+      [
+       "Caesar",
+       "One shift",
+       "25 useful",
+       "Brute force in seconds"
+      ],
+      [
+       "Monoalphabetic",
+       "One mixed alphabet",
+       "26!, about 2⁸⁸",
+       "Frequency analysis"
+      ],
+      [
+       "Vigenère",
+       "Repeated keyword",
+       "26ᵐ for length m",
+       "Key length, then frequency analysis"
+      ],
+      [
+       "One-time pad",
+       "Random, as long as the message",
+       "Grows with the message",
+       "Key distribution; reuse is fatal"
+      ]
+     ],
+     "notes": "~4 min. The pad is perfect but hard to use: the key is as long as all the traffic, must be truly random, must reach Bikash secretly beforehand, and must never be reused. It was used for diplomatic hot lines; everyday systems use the ciphers of 2.4 to 2.6. This table is good revision for a 5-mark comparison."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 1",
+     "question": "Eve counts the letters of a long ciphertext. E, T and A are the most common, in about the usual English proportions. What was most likely used?",
+     "options": [
+      "A Caesar cipher",
+      "A Vigenère cipher with a long key",
+      "A columnar transposition",
+      "A one-time pad"
+     ],
+     "answer": "C",
+     "explain": "A transposition moves letters without changing them, so English frequencies stay. Caesar moves the peak away from E; Vigenère and the pad flatten the counts.",
+     "notes": "~10 min. Vote, pairs discuss 2 min, vote again. Transposition comes next session, so this is a preview: let students reason from 'the letters were not changed'. A: they forget that Caesar shifts the peak away from E. B: Vigenère flattens the counts. D: they think 'unreadable' means any cipher; a pad gives flat, random counts."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Vigenère: shift by a repeated **keyword**",
+      "Same letter → different cipher letters",
+      "One-time pad: random, as long, **used once**",
+      "Perfect secrecy, but key distribution is hard",
+      "Reusing a pad is fatal"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Encrypt `AB` with Vigenère key `CD`.",
+      "Why must a one-time pad never be reused?"
+     ],
+     "answers": [
+      "CE (A + C = 0 + 2 = C; B + D = 1 + 3 = E).",
+      "XORing the two ciphertexts cancels the key and leaves plaintext ⊕ plaintext, which language patterns break."
+     ],
+     "notes": "~4 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "Transpositions",
+   "topics": "2.2",
+   "objectives": [
+    "Encrypt and decrypt with columnar transposition",
+    "Tell substitution from transposition by letter counts",
+    "Explain why a product cipher is stronger"
+   ],
+   "notes": "Session 3 of 10 (60 min). Today: ciphers that move letters instead of changing them, how to break them, and why modern ciphers combine both ideas.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "2.1 Check",
+     "questions": [
+      "Explain why the Caesar cipher can be broken by brute force, but the monoalphabetic cipher cannot, even though both fall to frequency analysis.",
+      "Two messages were encrypted with the same one-time pad. What can Eve learn, and why?",
+      "A message of 5 letters is encrypted with Vigenère using a 5-letter random key used only once. Which cipher is this really?"
+     ],
+     "answers": [
+      "Caesar has 25 keys; monoalphabetic has 26! ≈ 2⁸⁸. Both keep each letter mapped to one cipher letter, so frequencies show.",
+      "XOR of the ciphertexts cancels the key, leaving P₁ ⊕ P₂; language patterns reveal both.",
+      "A one-time pad."
+     ],
+     "notes": "~5 min. From memory, then compare with a neighbour. Take answers from the room."
+    },
+    {
+     "type": "concept",
+     "title": "Transposition: move the letters",
+     "tag": "2.2 · Figure 2.3",
+     "lead": "LISTEN → SILENT: nothing replaced, yet the meaning is hidden.",
+     "points": [
+      "Rearranges **positions**, keeps the letters",
+      "The key says how to reorder",
+      "Breaks up pairs such as TH and ER",
+      "Short last row: pad with X"
+     ],
+     "mermaid": "flowchart TB\n  A[Write rows under key] --> B[Number columns alphabetically]\n  B --> C[Read column 1, 2, ...]\n  C --> D[Ciphertext]",
+     "notes": "~3 min. Substitution changes the letters; transposition moves them. A transposition (or permutation) cipher spreads the letters of a word across the ciphertext. Figure 2.3 is the recipe for columnar transposition."
+    },
+    {
+     "type": "table",
+     "title": "Columnar transposition with the key ZEBRAS",
+     "tag": "2.2 · Worked example",
+     "lead": "WEAREDISCOVEREDFLEEATONCE (25 letters) in rows of 6, padded with X",
+     "headers": [
+      "Z",
+      "E",
+      "B",
+      "R",
+      "A",
+      "S"
+     ],
+     "rows": [
+      [
+       "6",
+       "3",
+       "2",
+       "4",
+       "1",
+       "5"
+      ],
+      [
+       "W",
+       "E",
+       "A",
+       "R",
+       "E",
+       "D"
+      ],
+      [
+       "I",
+       "S",
+       "C",
+       "O",
+       "V",
+       "E"
+      ],
+      [
+       "R",
+       "E",
+       "D",
+       "F",
+       "L",
+       "E"
+      ],
+      [
+       "E",
+       "A",
+       "T",
+       "O",
+       "N",
+       "C"
+      ],
+      [
+       "E",
+       "X",
+       "X",
+       "X",
+       "X",
+       "X"
+      ]
+     ],
+     "highlight_rows": [
+      1
+     ],
+     "caption": "Row 1 is the column order: A is 1st, then B, E, R, S, Z.",
+     "notes": "~4 min. Steps 1-3: remove spaces, write in rows of 6 (the key length), pad the last row with X. Then number the columns by the alphabetical order of the key letters: write the rank number above each key letter BEFORE reading. Students often read the columns left to right; the rank row stops that."
+    },
+    {
+     "type": "table",
+     "title": "Read the columns in key order",
+     "tag": "2.2 · Worked example",
+     "headers": [
+      "Order",
+      "Key letter",
+      "Column read top to bottom"
+     ],
+     "rows": [
+      [
+       "1",
+       "A",
+       "EVLNX"
+      ],
+      [
+       "2",
+       "B",
+       "ACDTX"
+      ],
+      [
+       "3",
+       "E",
+       "ESEAX"
+      ],
+      [
+       "4",
+       "R",
+       "ROFOX"
+      ],
+      [
+       "5",
+       "S",
+       "DEECX"
+      ],
+      [
+       "6",
+       "Z",
+       "WIREE"
+      ]
+     ],
+     "mono": [
+      2
+     ],
+     "reveal": true,
+     "caption": "Read each column from the grid before it appears.",
+     "notes": "~3 min. Before each row, students read the column off the grid on the previous slide (or their notes). After the last row, write the ciphertext: EVLNX ACDTX ESEAX ROFOX DEECX WIREE. Groups of five also hide where words ended."
+    },
+    {
+     "type": "code",
+     "title": "Decrypt: refill the columns",
+     "tag": "2.2 · Decryption",
+     "code": "def uncolumnar(cipher, key):\n    cipher = cipher.replace(\" \", \"\")\n    n = len(key)\n    rows = len(cipher) // n\n    order = sorted(range(n), key=lambda i: (key[i], i))\n    cols = [\"\"] * n\n    for k, i in enumerate(order):   # k-th group fills column i\n        cols[i] = cipher[k * rows:(k + 1) * rows]\n    return \"\".join(cols[i][r] for r in range(rows)\n                   for i in range(n))\n\nprint(uncolumnar(\"EVLNX ACDTX ESEAX ROFOX DEECX WIREE\",\n                 \"ZEBRAS\"))",
+     "highlight": [
+      4,
+      8,
+      9
+     ],
+     "callouts": [
+      "30 letters, 6 columns: 5 per column",
+      "Each group goes back in its column",
+      "Read across the rows",
+      "Prints the plaintext + XXXXX"
+     ],
+     "notes": "~3 min. By hand: Bikash knows there are 30 letters and 6 columns, so each column has 5 letters. He writes the first 5 down column A, the next 5 down column B, and so on, then reads across the rows. He drops the padding X's at the end, so padding letters should be ones that rarely end a real message. The notes also have columnar(), the encrypting function."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: columnar transposition",
+     "tag": "2.2 · Try it",
+     "mode": "individual",
+     "minutes": 9,
+     "task": "Encrypt `MEET ME AT THE LIBRARY` with key `CAT`. Rows of 3: MEE, TME, ATT, HEL, IBR, ARY. Number the columns, then read them out in groups.",
+     "notes": "~9 min. Alone, then compare. Remind them: write the rank above each key letter first. A comes first, C second, T third."
+    },
+    {
+     "type": "table",
+     "title": "Check: key CAT",
+     "tag": "2.2 · Try it",
+     "headers": [
+      "Order",
+      "Key letter",
+      "Column"
+     ],
+     "rows": [
+      [
+       "1",
+       "A",
+       "EMTEBR"
+      ],
+      [
+       "2",
+       "C",
+       "MTAHIA"
+      ],
+      [
+       "3",
+       "T",
+       "EETLRY"
+      ]
+     ],
+     "mono": [
+      2
+     ],
+     "caption": "Answer: EMTEBR MTAHIA EETLRY",
+     "notes": "~1 min. Students check their answer. Common error: reading C first because it is the first key letter."
+    },
+    {
+     "type": "concept",
+     "title": "Breaking a transposition",
+     "tag": "2.2 · Breaking transposition",
+     "points": [
+      "Letter counts are **exactly English**",
+      "So Eve knows it is a transposition",
+      "Try widths; rearrange columns to find TH, HE, IN",
+      "This is **anagramming**",
+      "6-letter key: only 6! = **720** orders"
+     ],
+     "code": "Ciphertext letter counts:\n\nE  most common   (as in English)\nT  next\nA  next\n\nSubstitution would move\nthe peak to another letter.",
+     "split": 0.55,
+     "notes": "~4 min. A transposition keeps the letters, so the ciphertext has exactly the letter frequencies of English; that tells Eve at once it is not a substitution. She tries column widths and rearranges columns until common pairs (TH, HE, IN, ER) appear across rows. 720 orders: a computer tries them all instantly."
+    },
+    {
+     "type": "table",
+     "title": "Substitution or transposition?",
+     "tag": "2.2 · Comparison",
+     "headers": [
+      "Criterion",
+      "Substitution",
+      "Transposition"
+     ],
+     "rows": [
+      [
+       "What changes",
+       "The letters",
+       "The positions"
+      ],
+      [
+       "Letter frequencies",
+       "Shifted to other letters",
+       "Exactly as in the plaintext"
+      ],
+      [
+       "Hides",
+       "Which letters are used",
+       "Where letters are, word shapes"
+      ],
+      [
+       "Classic attack",
+       "Frequency analysis",
+       "Anagramming common pairs"
+      ],
+      [
+       "Role in modern ciphers",
+       "Confusion (S-boxes)",
+       "Diffusion (permutations)"
+      ]
+     ],
+     "notes": "~5 min. Go row by row. The last row looks forward to session 4: substitution steps give confusion, permutation steps give diffusion. This table is the core of practice question Q12, which pairs do next."
+    },
+    {
+     "type": "bigidea",
+     "title": "Product ciphers combine both",
+     "tag": "2.2 · Product ciphers",
+     "statement": "Substitute **and** transpose. A cipher built by combining simple steps is a **product cipher**.",
+     "sub": "DES and AES are product ciphers. (A double transposition, with two keys, is another fix.)",
+     "notes": "~3 min. Ask: why is substitution followed by transposition harder than either alone? Expected: letters are changed, so frequency analysis fails; then they are spread, so anagramming finds no recognisable pairs. Eve must undo both at once."
+    },
+    {
+     "type": "activity",
+     "title": "Pairs: practice question Q12",
+     "tag": "Q12 · 5 marks",
+     "mode": "pairs",
+     "minutes": 10,
+     "steps": [
+      "Compare substitution and transposition ciphers.",
+      "Explain how a cryptanalyst can tell **from the ciphertext alone** which kind was used.",
+      "Two pairs report to the class."
+     ],
+     "notes": "~10 min. 6 min writing, 4 min for two pairs to report. Marking points: definitions (1); comparison: what changes, frequencies, attack, role in modern ciphers (2); one example each (1), e.g. Caesar ATTACK AT DAWN -> DWWDFN DW GDZQ and ZEBRAS; how to tell from letter counts (1): if E, T, A are the most common, transposition; if other letters dominate, substitution."
+    },
+    {
+     "type": "warning",
+     "title": "Scrambling the order is not enough",
+     "tag": "2.2 · Common mistake",
+     "wrong": {
+      "text": "\"`EVLNX ACDTX …` is unreadable, so it is safe.\""
+     },
+     "right": {
+      "text": "The letter counts reveal a transposition **at once**, and short keys give few orders to try. Weak alone; **essential** inside a product cipher."
+     },
+     "notes": "~4 min. Key idea of 2.2: transposition moves letters without changing them; it is weak alone but supplies the spreading (diffusion) that strong product ciphers need."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Transposition moves letters, keeps them",
+      "Columnar: rows under key, read columns in key order",
+      "Letter counts stay English: easy to spot",
+      "n-letter key: only n! orders",
+      "Product cipher: substitute + transpose"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "How many column orders does a 5-letter key have?",
+      "Why does transposition keep the letter counts?"
+     ],
+     "answers": [
+      "5! = 120 (if the letters are all different).",
+      "It only moves letters; it never replaces any, so each letter appears as often as in the plaintext."
+     ],
+     "notes": "~5 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "Making \"good\" encryption algorithms",
+   "topics": "2.3",
+   "objectives": [
+    "List Shannon's characteristics of a good cipher",
+    "Define confusion and diffusion",
+    "Judge a cipher with Kerckhoffs's principle"
+   ],
+   "notes": "Session 4 of 10 (60 min). Today: the tests a good cipher must pass. Lab 1 (Feistel block cipher) follows this session.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "2.2 Check",
+     "questions": [
+      "Eve counts the letters of a ciphertext and finds that E, T and A are the most common, just as in English. What kind of cipher was probably used, and why?",
+      "How many column orders are possible for a key of 8 letters (all different)? Why is this still too few?",
+      "Explain why a product cipher (substitution followed by transposition) is harder to break than either step alone."
+     ],
+     "answers": [
+      "A transposition: it moves letters without changing them, so frequencies stay English.",
+      "8! = 40320; a computer tries them all in a fraction of a second.",
+      "Substitution hides the letters (confusion), transposition spreads them (diffusion); Eve must undo both at once."
+     ],
+     "notes": "~5 min. From memory, then compare with a neighbour."
+    },
+    {
+     "type": "bigidea",
+     "title": "Would you accept the weekend cipher?",
+     "tag": "2.3 · Hook",
+     "statement": "A Kathmandu company wants to protect its **payroll file**. A developer offers a cipher he invented last weekend: \"secret, so nobody can break it\".",
+     "sub": "Show of hands: accept it or not? We vote again at the end.",
+     "notes": "~5 min. Take a show of hands and write the count on the board. Ask two students on each side for one reason. Do not give the answer: this topic gives the tests a good cipher must pass."
+    },
+    {
+     "type": "algorithm",
+     "title": "Shannon's five characteristics",
+     "tag": "2.3 · Shannon (1949)",
+     "steps": [
+      "Amount of **secrecy** needed decides the amount of work.",
+      "Keys and algorithm **free from complexity**.",
+      "Implementation **as simple as possible**.",
+      "Errors in ciphering **should not propagate**.",
+      "Ciphertext **no larger** than the plaintext."
+     ],
+     "points": [
+      "Pfleeger's wording of Shannon",
+      "1 hour of secrecy needs less than 50 years"
+     ],
+     "notes": "~5 min. 1: data secret for one hour needs less protection than data secret for fifty years. 2: do not demand only 'special' keys or awkward plaintexts. 3: complex procedures cause mistakes, and mistakes leak secrets. 4: one wrong letter should not destroy the whole file. 5: longer ciphertext costs storage and bandwidth and carries no extra secrecy."
+    },
+    {
+     "type": "concept",
+     "title": "Confusion and diffusion",
+     "tag": "2.3 · Figure 2.4",
+     "points": [
+      "**Confusion**: key → ciphertext link is complex",
+      "Hides *how* the key was used",
+      "**Diffusion**: each plaintext bit spreads widely",
+      "Hides *where* each bit went",
+      "Avalanche: flip 1 bit, about **half** change"
+     ],
+     "mermaid": "flowchart TB\n  P[Plaintext block] --> S1[Substitute: confusion]\n  K[Key] --> S1\n  S1 --> T1[Permute: diffusion]\n  T1 --> R[Repeat for many rounds]\n  R --> C[Ciphertext block]",
+     "notes": "~5 min. Confusion: changing one key bit changes the ciphertext in unpredictable ways, so Eve cannot work back to the key. Diffusion: each plaintext bit influences many ciphertext bits, so plaintext patterns dissolve. Substitution gives confusion, transposition gives diffusion; modern ciphers repeat both in rounds. Avalanche effect: in session 7 AES changes 62 of 128 bits when one input bit flips."
+    },
+    {
+     "type": "table",
+     "title": "Stream or block cipher?",
+     "tag": "2.3 · Stream and block",
+     "headers": [
+      "Criterion",
+      "Stream cipher",
+      "Block cipher"
+     ],
+     "rows": [
+      [
+       "Unit encrypted",
+       "One bit or byte",
+       "A block (64 or 128 bits)"
+      ],
+      [
+       "Speed",
+       "Fast, little delay",
+       "Waits for a full block"
+      ],
+      [
+       "Error propagation",
+       "Low: one bit spoils one bit",
+       "One bad bit spoils its block"
+      ],
+      [
+       "Diffusion",
+       "Low",
+       "High: bits mixed in the block"
+      ],
+      [
+       "Insertions",
+       "Easier to go unnoticed",
+       "Garble the block: easy to notice"
+      ],
+      [
+       "Examples",
+       "One-time pad, Vigenère",
+       "DES, 3DES, AES"
+      ]
+     ],
+     "notes": "~5 min. A stream cipher usually XORs with a stream of key bits; a block cipher encrypts a fixed-size group of bits as one unit. Stress: neither type proves the data is unchanged; that needs a MAC or an authenticated mode such as GCM (sessions 8 and 9)."
+    },
+    {
+     "type": "table",
+     "title": "How long does brute force take?",
+     "tag": "2.3 · Worked example",
+     "lead": "Eve tests one billion (10⁹) keys per second",
+     "headers": [
+      "Key",
+      "Number of keys",
+      "Time to try all"
+     ],
+     "rows": [
+      [
+       "DES, 56 bits",
+       "2⁵⁶ ≈ 7.2 × 10¹⁶",
+       "about 2.3 years"
+      ],
+      [
+       "AES-128",
+       "2¹²⁸",
+       "about 1.1 × 10¹⁹ years, even at 10¹² per second"
+      ],
+      [
+       "128 vs 56 bits",
+       "each extra bit doubles the work",
+       "2⁷² times more work"
+      ]
+     ],
+     "reveal": true,
+     "notes": "~7 min. Before each row, ask the class to estimate. Row 1: 2^56 = 72,057,594,037,927,936 keys; at 10^9 per second about 2.3 years; on average Eve finds the key after half of them, and special hardware is far faster (session 6). Row 2: nearly a billion times the age of the universe. Row 3: a 128-bit key is not 'a bit more' than 56 bits. Ask: how many times longer does 2^57 take than 2^56? (Twice.)"
+    },
+    {
+     "type": "concept",
+     "title": "Which algorithms can you trust?",
+     "tag": "2.3 · Kerckhoffs's principle",
+     "points": [
+      "**Kerckhoffs (1883)**: secure even if all but the key is public",
+      "Algorithms leak; keys can be changed",
+      "Pfleeger's 3 signs: sound **mathematics**",
+      "Analyzed by **competent experts**",
+      "Stood the **test of time** in wide use"
+     ],
+     "notes": "~3 min. Secret algorithms are reverse-engineered, but a key can be changed, so security must rest on the key alone, and the key must be long enough that brute force is impossible. Pfleeger calls an algorithm with all three signs commercial-grade. Ask: how many signs does the weekend cipher have? (None.)"
+    },
+    {
+     "type": "activity",
+     "title": "In threes: the secret vendor",
+     "tag": "2.3 Check Q3",
+     "mode": "groups",
+     "minutes": 9,
+     "task": "A vendor says, \"Our algorithm is **patented and secret**, so it is unbreakable.\" Evaluate this claim using **Kerckhoffs's principle** and **Pfleeger's three signs**.",
+     "notes": "~9 min. Groups of three, 6 min, then take two answers. Expected: the claim fails. By Kerckhoffs, a cipher must be safe when everything but the key is known, because algorithms leak through reverse engineering. A secret algorithm has not been analyzed by competent experts or stood the test of time in public use. And a patent is a public document, so it is not even secret. A public algorithm such as AES is safer."
+    },
+    {
+     "type": "warning",
+     "title": "A secret algorithm is not safer",
+     "tag": "2.3 · Common mistake",
+     "wrong": {
+      "text": "\"Eve cannot attack what she cannot see, so a **secret** algorithm is safer.\" (Security through obscurity.)"
+     },
+     "right": {
+      "text": "Hidden algorithms are rarely examined, so their flaws stay hidden from the **defenders**, not from attackers. Use public, well-studied algorithms such as **AES**."
+     },
+     "notes": "~4 min. Then the payroll vote again. Compare with the first count. Expected now: reject the weekend cipher; it has none of the three signs and relies on obscurity. Key idea of 2.3: a good cipher is public, sound and well studied, uses a key too long to search, and repeats confusion and diffusion."
+    },
+    {
+     "type": "code",
+     "title": "Lab 1 brief: a toy Feistel cipher",
+     "tag": "Lab 1 · 2.4 code",
+     "code": "S = [14, 4, 13, 1, 2, 15, 11, 8, 3, 10, 6, 12, 5, 9, 0, 7]\n\ndef F(r, k):\n    return S[r ^ k]          # mix in the key, then substitute\n\ndef feistel(left, right, keys):\n    for k in keys:\n        left, right = right, left ^ F(right, k)\n    return right, left       # final swap\n\nkeys = [0b1011, 0b0110, 0b1101]\nc = feistel(0b1001, 0b0110, keys)\nprint(\"cipher:\", f\"{c[0]:04b} {c[1]:04b}\")\np = feistel(c[0], c[1], keys[::-1])   # keys reversed\nprint(\"plain: \", f\"{p[0]:04b} {p[1]:04b}\")",
+     "highlight": [
+      1,
+      4,
+      14
+     ],
+     "callouts": [
+      "S-box = DES S1, row 0",
+      "Prints cipher: 1110 1101",
+      "Same function decrypts",
+      "Prints plain:  1001 0110"
+     ],
+     "notes": "~6 min. Lab 1 is a block cipher. The S-box is the first row of DES's own S-box S1. Students run it, then change the keys and the plaintext and check that decryption always returns the plaintext. Ask them to bring one finding to session 5, where we trace this cipher by hand."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Shannon: 5 characteristics of a good cipher",
+      "**Confusion** hides the key; **diffusion** spreads bits",
+      "Each extra key bit **doubles** the work",
+      "Kerckhoffs: only the key is secret",
+      "Trust: maths, experts, test of time"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Define confusion and diffusion in one line each.",
+      "State Kerckhoffs's principle."
+     ],
+     "answers": [
+      "Confusion makes the key-to-ciphertext relationship complex; diffusion spreads each plaintext bit over many ciphertext bits.",
+      "A cipher must stay secure even if everything about it except the key is public."
+     ],
+     "notes": "~5 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "The Feistel structure",
+   "topics": "2.4",
+   "objectives": [
+    "Write the Feistel round equations",
+    "Trace a small Feistel cipher by hand",
+    "Explain why F need not be reversible"
+   ],
+   "notes": "Session 5 of 10 (60 min). Today: the Feistel structure inside DES, traced by hand on a toy cipher. Common sticking point: decryption. If the algebra does not land, use the card game: two students are L and R, a third is F who only reads R and the key.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Lab 1 · 2.3",
+     "questions": [
+      "Name one thing you found in Lab 1.",
+      "What is the difference between confusion and diffusion?"
+     ],
+     "answers": [
+      "For example: the same function decrypts when the keys are reversed; any keys work.",
+      "Confusion makes the key-to-ciphertext link complex; diffusion spreads each plaintext bit over many ciphertext bits."
+     ],
+     "notes": "~5 min. Take three Lab 1 findings from the room. If no one says it, plant: 'decryption is the same code with the keys reversed'."
+    },
+    {
+     "type": "concept",
+     "title": "One Feistel round",
+     "tag": "2.4 · Figure 2.5",
+     "points": [
+      "Split the block: left **L**, right **R**",
+      "Lᵢ = Rᵢ₋₁",
+      "Rᵢ = Lᵢ₋₁ ⊕ F(Rᵢ₋₁, Kᵢ)",
+      "Kᵢ = **subkey**; F = **round function**",
+      "After the last round: swap once more"
+     ],
+     "mermaid": "flowchart TB\n  L0[Left half L] --> X((XOR))\n  R0[Right half R] --> F[Round function F]\n  K[Subkey K] --> F\n  F --> X\n  R0 --> L1[New left = old R]\n  X --> R1[New right = L XOR F]",
+     "split": 0.45,
+     "notes": "~6 min. DES is built on an idea of Horst Feistel at IBM. The new left half is simply the old right half. The new right half is the old left half XOR F of the old right half and the subkey. One half is changed by a value that depends on the other half and the key; the next round does the same to the other half."
+    },
+    {
+     "type": "table",
+     "title": "The toy cipher's S-box",
+     "tag": "2.4 · A small Feistel cipher",
+     "lead": "8-bit block, 4-bit halves, 3 rounds, F(R, K) = S[R ⊕ K]",
+     "headers": [
+      "In",
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
+     ],
+     "rows": [
+      [
+       "S",
+       "14",
+       "4",
+       "13",
+       "1",
+       "2",
+       "15",
+       "11",
+       "8",
+       "3",
+       "10",
+       "6",
+       "12",
+       "5",
+       "9",
+       "0",
+       "7"
+      ]
+     ],
+     "caption": "The first row of DES's own S-box S1. Example: S[13] = 9.",
+     "notes": "~2 min. An S-box (substitution box) is a lookup table that replaces a 4-bit value with another. Real DES is too large for paper, so we use a toy with the same structure. Students copy the table; they need it for the next three slides."
+    },
+    {
+     "type": "bigidea",
+     "title": "Decryption never inverts F",
+     "tag": "2.4 · Decryption",
+     "statement": "Since Lᵢ = Rᵢ₋₁, Bikash already has F's input. He **recomputes** F and XORs it away: Lᵢ₋₁ = Rᵢ ⊕ F(Lᵢ, Kᵢ).",
+     "sub": "Same procedure, subkeys in **reverse** order. So F need not be reversible, and one circuit does both.",
+     "notes": "~4 min. Hardest idea of the unit. XOR undoes itself: x ⊕ y ⊕ y = x. F can even throw information away, which makes it easier to design for strong confusion. One circuit encrypting and decrypting saved a lot of hardware in the 1970s."
+    },
+    {
+     "type": "table",
+     "title": "Encrypting 1001 0110 in three rounds",
+     "tag": "2.4 · Worked example",
+     "lead": "L₀ = 1001, R₀ = 0110; keys K₁ = 1011, K₂ = 0110, K₃ = 1101",
+     "headers": [
+      "Rnd",
+      "Key",
+      "R ⊕ K",
+      "F = S[R ⊕ K]",
+      "New L",
+      "New R"
+     ],
+     "rows": [
+      [
+       "1",
+       "1011",
+       "1101 (13)",
+       "9 = 1001",
+       "0110",
+       "0000"
+      ],
+      [
+       "2",
+       "0110",
+       "0110 (6)",
+       "11 = 1011",
+       "0000",
+       "1101"
+      ],
+      [
+       "3",
+       "1101",
+       "0000 (0)",
+       "14 = 1110",
+       "1101",
+       "1110"
+      ],
+      [
+       "Out",
+       "",
+       "",
+       "",
+       "swap",
+       "1110 1101"
+      ]
+     ],
+     "mono": [
+      1,
+      2,
+      4,
+      5
+     ],
+     "reveal": true,
+     "notes": "~6 min. Before each row, the class predicts New L and New R. Round 1: 0110 ⊕ 1011 = 1101 = 13; S[13] = 9 = 1001; new L = old R = 0110; new R = 1001 ⊕ 1001 = 0000. Round 2: 0000 ⊕ 0110 = 6; S[6] = 11 = 1011; new R = 0110 ⊕ 1011 = 1101. Round 3: 1101 ⊕ 1101 = 0; S[0] = 14 = 1110; new R = 0000 ⊕ 1110 = 1110. Final swap: ciphertext 1110 1101. Last row: the final swap gives the ciphertext R₃L₃ = 1110 1101."
+    },
+    {
+     "type": "table",
+     "title": "Decrypt: same steps, keys reversed",
+     "tag": "2.4 · Worked example",
+     "lead": "Input 1110 1101, keys 1101, 0110, 1011",
+     "headers": [
+      "Rnd",
+      "Key",
+      "R ⊕ K",
+      "F = S[R ⊕ K]",
+      "New L",
+      "New R"
+     ],
+     "rows": [
+      [
+       "1",
+       "1101",
+       "0000",
+       "1110",
+       "1101",
+       "0000"
+      ],
+      [
+       "2",
+       "0110",
+       "0110",
+       "1011",
+       "0000",
+       "0110"
+      ],
+      [
+       "3",
+       "1011",
+       "1101",
+       "1001",
+       "0110",
+       "1001"
+      ]
+     ],
+     "mono": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "caption": "After the final swap: 1001 0110, the original plaintext.",
+     "notes": "~4 min. Point out that the F values (1110, 1011, 1001) are the encryption's F values in reverse order: F was recomputed, never inverted."
+    },
+    {
+     "type": "activity",
+     "title": "Interactive: the Feistel toy",
+     "tag": "2.4 · feistel-toy.html",
+     "mode": "class",
+     "minutes": 10,
+     "steps": [
+      "Press **Reset to example**, then **Start**.",
+      "Before each **Next round**, predict the new L and R.",
+      "Press **Decrypt output**: watch the keys run in reverse.",
+      "Change K₂ to 0111. Does decryption still return the plaintext?"
+     ],
+     "notes": "~10 min. Open interactive/feistel-toy.html. Step 4: yes, decryption still works; any F and any keys work. That is the point of the Feistel structure."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: a two-round Feistel cipher",
+     "tag": "2.4 · Try it",
+     "mode": "individual",
+     "minutes": 7,
+     "task": "Encrypt `0011 1100`, K₁ = 0101, K₂ = 1110, same S-box. Round 1 is done: 1100 ⊕ 0101 = 1001 (9); S[9] = 10 = 1010; L₁ = 1100, R₁ = 0011 ⊕ 1010 = 1001. Do round 2 and the final swap.",
+     "notes": "~7 min. Alone, then compare with a neighbour."
+    },
+    {
+     "type": "table",
+     "title": "Check: the two-round cipher",
+     "tag": "2.4 · Try it",
+     "headers": [
+      "Rnd",
+      "Key",
+      "R ⊕ K",
+      "F",
+      "New L",
+      "New R"
+     ],
+     "rows": [
+      [
+       "1",
+       "0101",
+       "1001 (9)",
+       "1010",
+       "1100",
+       "1001"
+      ],
+      [
+       "2",
+       "1110",
+       "0111 (7)",
+       "1000",
+       "1001",
+       "0100"
+      ]
+     ],
+     "mono": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "highlight_rows": [
+      2
+     ],
+     "caption": "Final swap R₂L₂: ciphertext 0100 1001.",
+     "notes": "~1 min. Round 2: 1001 ⊕ 1110 = 0111 = 7; S[7] = 8 = 1000; L₂ = 1001; R₂ = 1100 ⊕ 1000 = 0100."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 2",
+     "question": "A student builds a Feistel cipher whose F(R, K) = R AND K. This F loses information and cannot be inverted. What happens when the same code is run with the keys reversed?",
+     "options": [
+      "Decryption fails, because F must be reversible",
+      "Decryption works, because it recomputes F on the same input and the XOR cancels",
+      "Decryption works only if the number of rounds is even",
+      "Decryption works only if all subkeys are different"
+     ],
+     "answer": "B",
+     "explain": "Decryption never inverts F. It recomputes F(Lᵢ, Kᵢ) from values it already has, and XOR undoes itself.",
+     "notes": "~10 min. Vote, pairs discuss 2 min, vote again. A: the most common misconception; students think decrypting means inverting each step. C and D: students guess conditions because they have not traced a round backwards. Show the decryption table again."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Lᵢ = Rᵢ₋₁, Rᵢ = Lᵢ₋₁ ⊕ F(Rᵢ₋₁, Kᵢ)",
+      "Final swap after the last round",
+      "Decrypt: same code, keys reversed",
+      "F is recomputed, **never inverted**",
+      "So F can be any function"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "One Feistel round with L₀ = 0000, R₀ = 0001, K = 0001 and the notes' S-box. Find L₁ and R₁."
+     ],
+     "answers": [
+      "R₀ ⊕ K = 0000; S[0] = 14 = 1110. L₁ = 0001; R₁ = 0000 ⊕ 1110 = 1110."
+     ],
+     "notes": "~4 min. Collect the slips. If many swap L and R, start session 6 with the card game."
+    }
+   ]
+  },
+  {
+   "title": "DES and Triple DES",
+   "topics": "2.4",
+   "objectives": [
+    "Describe the structure and round function of DES",
+    "Explain why DES was retired",
+    "Explain Double DES and 3DES in EDE order"
+   ],
+   "notes": "Session 6 of 10 (60 min). Today: the real DES, why its key became too short, and how 3DES extended its life.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "2.4 Check",
+     "questions": [
+      "In a Feistel cipher, why does the round function F not need to be reversible?"
+     ],
+     "answers": [
+      "Decryption never inverts F: it recomputes F(Lᵢ, Kᵢ) from values it already has (the new left half is the old right half) and XORs it away; XOR undoes itself."
+     ],
+     "notes": "~5 min. Students write the answer alone, then two read theirs out. If answers are weak, run the card game for two rounds."
+    },
+    {
+     "type": "diagram",
+     "title": "The structure of DES",
+     "tag": "2.4 · Figure 2.6",
+     "mermaid": "flowchart TB\n  P[64-bit plaintext] --> IP[Initial permutation]\n  IP --> R[16 Feistel rounds, then swap]\n  KS[56-bit key: 16 subkeys] -.-> R\n  R --> FP[Inverse permutation]\n  FP --> C[64-bit ciphertext]",
+     "caption": "Figure 2.6, simplified: the 16 rounds and the swap drawn as one box. DES (FIPS 46, 1977): 64-bit block, 56-bit key.",
+     "notes": "~4 min. DES was developed by IBM and adopted by the US National Bureau of Standards (now NIST) in 1977. It is symmetric: the same key encrypts and decrypts. The initial permutation is a fixed reordering of bits. In plain words: DES chops data into 8-byte pieces and scrambles each piece 16 times, each time with a different part of the key."
+    },
+    {
+     "type": "concept",
+     "title": "The key and the key schedule",
+     "tag": "2.4 · Inside DES",
+     "points": [
+      "Key is 64 bits; every 8th is **parity**",
+      "So the real key is **56 bits**",
+      "Split into two 28-bit halves",
+      "Rotate left 1 or 2 bits each round",
+      "Pick 48 bits: **16 subkeys of 48 bits**"
+     ],
+     "code": "64-bit key\n  - 8 parity bits\n  = 56-bit key\n\n56 bits = 28 + 28\nrotate, pick 48\n  -> K1, K2, ..., K16",
+     "split": 0.55,
+     "notes": "~4 min. Parity bits were used to detect typing errors. The key schedule builds a different 48-bit subkey for each of the 16 rounds."
+    },
+    {
+     "type": "algorithm",
+     "title": "The DES round function F",
+     "tag": "2.4 · Inside DES",
+     "steps": [
+      "**Expansion:** copy some bits, 32 → 48.",
+      "**Key mixing:** XOR with the 48-bit subkey.",
+      "**Substitution:** eight 6-bit pieces into S1 to S8, 4 bits out each: 48 → 32.",
+      "**Permutation:** reorder the 32 bits."
+     ],
+     "points": [
+      "S-boxes: the only **non-linear** step (confusion)",
+      "Permutation feeds several S-boxes next round (diffusion)"
+     ],
+     "notes": "~4 min. A step is linear if it can be written using only XOR and fixed bit moves; such steps can be undone by solving equations. An S-box lookup is non-linear and cannot be solved that way, which is why it gives confusion."
+    },
+    {
+     "type": "table",
+     "title": "Reading a DES S-box",
+     "tag": "2.4 · S-box S1",
+     "lead": "6-bit input: outer bits pick the row, middle 4 bits pick the column",
+     "headers": [
+      "S1",
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
+     ],
+     "rows": [
+      [
+       "R0",
+       "14",
+       "4",
+       "13",
+       "1",
+       "2",
+       "15",
+       "11",
+       "8",
+       "3",
+       "10",
+       "6",
+       "12",
+       "5",
+       "9",
+       "0",
+       "7"
+      ],
+      [
+       "R1",
+       "0",
+       "15",
+       "7",
+       "4",
+       "14",
+       "2",
+       "13",
+       "1",
+       "10",
+       "6",
+       "12",
+       "11",
+       "9",
+       "5",
+       "3",
+       "8"
+      ],
+      [
+       "R2",
+       "4",
+       "1",
+       "14",
+       "8",
+       "13",
+       "6",
+       "2",
+       "11",
+       "15",
+       "12",
+       "9",
+       "7",
+       "3",
+       "10",
+       "5",
+       "0"
+      ],
+      [
+       "R3",
+       "15",
+       "12",
+       "8",
+       "2",
+       "4",
+       "9",
+       "1",
+       "7",
+       "5",
+       "11",
+       "3",
+       "14",
+       "10",
+       "0",
+       "6",
+       "13"
+      ]
+     ],
+     "highlight_rows": [
+      2
+     ],
+     "caption": "Input 011011: row 01 = 1, column 1101 = 13. S1 gives 5, output 0101.",
+     "notes": "~3 min. Work the example with the class: outer bits 0 and 1 give row 1; middle bits 1101 give column 13; row 1, column 13 is 5 = 0101. Row 0 is the toy S-box from session 5."
+    },
+    {
+     "type": "code",
+     "title": "Check DES with a test vector",
+     "tag": "2.4 · Test vector",
+     "code": "from cryptography.hazmat.primitives.ciphers import (\n    Cipher, modes)\ntry:\n    from cryptography.hazmat.decrepit.ciphers.algorithms \\\n        import TripleDES\nexcept ImportError:\n    from cryptography.hazmat.primitives.ciphers.algorithms \\\n        import TripleDES\nkey = bytes.fromhex(\"133457799BBCDFF1\")\nblock = bytes.fromhex(\"0123456789ABCDEF\")\ndes = Cipher(TripleDES(key * 3), modes.ECB()).encryptor()\nprint(des.update(block).hex().upper())",
+     "highlight": [
+      11,
+      12
+     ],
+     "callouts": [
+      "Test vector: published input and output",
+      "Prints 85E813540F0AB405",
+      "`key * 3`: 3DES becomes single DES",
+      "Needs `pip install cryptography`"
+     ],
+     "notes": "~7 min. Run it. A test vector checks an implementation. The package has no separate DES, but using the same 8-byte key three times makes 3DES equal to single DES: the middle decryption undoes the first encryption. ECB means one block on its own (session 8). Newer package versions keep 3DES in 'decrepit'; the try line handles both."
+    },
+    {
+     "type": "bigidea",
+     "title": "The design held up; the key did not",
+     "tag": "2.4 · Why DES was retired",
+     "statement": "Differential and linear cryptanalysis need **2⁴⁷** chosen or **2⁴³** known plaintexts: impractical. But in **1998** the EFF's **Deep Crack** found a DES key in about **56 hours**.",
+     "sub": "Under 250,000 US dollars. From then on, 56 bits was too short.",
+     "notes": "~3 min. Known-plaintext attack: Eve has plaintext-ciphertext pairs; chosen-plaintext: she chooses the plaintexts. Decades of analysis found no shortcut much better than trying keys. The notes mark the attack figures and the Deep Crack facts [verify]."
+    },
+    {
+     "type": "concept",
+     "title": "Double DES: meet in the middle",
+     "tag": "2.4 · Double DES",
+     "points": [
+      "Encrypt twice, two keys: looks like 112 bits",
+      "Encrypt forward from the plaintext",
+      "Decrypt backward from the ciphertext",
+      "Match in the middle",
+      "About **2⁵⁷** operations: little more than DES"
+     ],
+     "mermaid": "flowchart TB\n  P[Plaintext] -->|encrypt, all K1| M[Middle value: match]\n  C[Ciphertext] -->|decrypt, all K2| M",
+     "notes": "~3 min. The attack encrypts the plaintext under all 2^56 first keys, decrypts the ciphertext under all 2^56 second keys, and matches the middle values: 2^56 + 2^56 = 2^57, not 2^112. It needs a large table. So Double DES was never standardized."
+    },
+    {
+     "type": "diagram",
+     "title": "Triple DES: encrypt, decrypt, encrypt",
+     "tag": "2.4 · Figure 2.7",
+     "mermaid": "flowchart LR\n  P[Plaintext] --> E1[DES encrypt K1]\n  E1 --> D2[DES decrypt K2]\n  D2 --> E3[DES encrypt K3]\n  E3 --> C[Ciphertext]",
+     "caption": "C = E_K3(D_K2(E_K1(P))). If K1 = K2 = K3, the first two steps cancel: single DES.",
+     "notes": "~3 min. The middle step is a decryption for compatibility: new equipment could talk to old DES equipment by using one key three times. That is exactly what the test-vector program did."
+    },
+    {
+     "type": "table",
+     "title": "DES, Double DES and 3DES",
+     "tag": "2.4 · Comparison",
+     "headers": [
+      "Criterion",
+      "DES",
+      "Double DES",
+      "3DES (three keys)"
+     ],
+     "rows": [
+      [
+       "Key bits",
+       "56",
+       "112",
+       "168"
+      ],
+      [
+       "Real strength",
+       "56 bits",
+       "about 57 bits",
+       "about 112 bits"
+      ],
+      [
+       "Speed",
+       "Fast",
+       "2 times slower",
+       "3 times slower"
+      ],
+      [
+       "Status",
+       "Broken (1998)",
+       "Never standardized",
+       "Legacy; disallowed after 2023"
+      ]
+     ],
+     "notes": "~4 min. 3DES with three keys still faces meet in the middle, so about 112 bits of strength. It is secure against brute force but slow, and its 64-bit block is too small for today's data volumes. DES was broken by brute force in 1998. NIST disallowed it for new encryption after 2023 (the notes mark this [verify])."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 3",
+     "question": "3DES uses three independent 56-bit keys. About how strong is it against the best key-search attack?",
+     "options": [
+      "168 bits",
+      "112 bits",
+      "57 bits",
+      "Three times as strong as DES"
+     ],
+     "answer": "B",
+     "explain": "Meet in the middle still applies, so 168 key bits give about 112 bits of strength. Each extra bit doubles the work.",
+     "notes": "~8 min. Vote, pairs discuss, vote again. A: students add the key bits. C: that is Double DES; they mix up the two attacks. D: 'three times' is linear thinking; each extra bit doubles the work. Ask: how many times longer does 2^128 take than 2^56?"
+    },
+    {
+     "type": "activity",
+     "title": "Pairs: check questions 2 and 3",
+     "tag": "2.4 Check",
+     "mode": "pairs",
+     "minutes": 6,
+     "steps": [
+      "A colleague proposes \"Double DES\" to replace DES. Explain why it adds almost no security.",
+      "Why does 3DES use encrypt-decrypt-encrypt rather than encrypt-encrypt-encrypt?"
+     ],
+     "notes": "~6 min. 1: meet in the middle: encrypt the plaintext under all 2^56 first keys, decrypt the ciphertext under all 2^56 second keys, match the middle; about 2^57 operations, not 2^112. 2: with K1 = K2 = K3 the first encryption and the decryption cancel, so 3DES equals single DES and new equipment works with old."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "DES: 64-bit block, 56-bit key, 16 rounds",
+      "F: expand, XOR subkey, 8 S-boxes, permute",
+      "Retired: 56-bit key (Deep Crack, 1998)",
+      "Double DES: meet in the middle, about 2⁵⁷",
+      "3DES: EDE, about **112-bit** strength, slow"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Why EDE and not EEE?",
+      "Why is Double DES not used?"
+     ],
+     "answers": [
+      "With K1 = K2 = K3, EDE equals single DES, so 3DES works with old DES equipment.",
+      "Meet in the middle breaks it with about 2⁵⁷ operations, little more than DES."
+     ],
+     "notes": "~5 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "AES",
+   "topics": "2.5",
+   "objectives": [
+    "Describe the AES state and the four steps of a round",
+    "Use the three byte-arithmetic rules",
+    "Check one AES round against FIPS-197"
+   ],
+   "notes": "Session 7 of 10 (60 min). Today: AES, the cipher in your Wi-Fi, phone storage and HTTPS. Lab 3 (AES-GCM) follows session 8. Make sure `pip install cryptography` is done on the lab machines.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "2.4",
+     "questions": [
+      "DES: block size, key size, number of rounds?",
+      "What is the real strength of 3DES with three keys?"
+     ],
+     "answers": [
+      "64-bit block, 56-bit key, 16 rounds.",
+      "About 112 bits (meet in the middle), not 168."
+     ],
+     "notes": "~5 min. Quick-fire, then compare."
+    },
+    {
+     "type": "bigidea",
+     "title": "AES: the open competition winner",
+     "tag": "2.5 · Definition",
+     "statement": "**AES** is Rijndael (Daemen and Rijmen), chosen by NIST in 2000, FIPS 197 (2001): **128-bit blocks**, keys of **128, 192 or 256** bits, **10, 12 or 14** rounds.",
+     "sub": "Not a Feistel cipher: a substitution-permutation network. Every round changes the whole block.",
+     "notes": "~2 min. By 1997 DES was nearly broken and 3DES slow in software. NIST ran an open, worldwide competition: anyone could submit or attack candidates. The 16 bytes of a block form a 4 × 4 grid called the state, filled column by column."
+    },
+    {
+     "type": "diagram",
+     "title": "The steps of AES-128",
+     "tag": "2.5 · Figure 2.8",
+     "mermaid": "flowchart LR\n  P[Plaintext<br/>16 bytes] --> A0[AddRoundKey<br/>key 0]\n  A0 --> R[\"Rounds 1 to 9<br/>SubBytes<br/>ShiftRows<br/>MixColumns<br/>AddRoundKey\"]\n  R --> L[\"Round 10<br/>SubBytes<br/>ShiftRows<br/>AddRoundKey\"]\n  L --> C[Ciphertext<br/>16 bytes]",
+     "caption": "Figure 2.8, simplified. One extra AddRoundKey first; the last round drops MixColumns.",
+     "notes": "~5 min. Why the last round drops MixColumns: it is linear and uses no key, so in the last round it could be moved past the final AddRoundKey (by changing that round key) and undone by anyone; it would add no security. Leaving it out also lets decryption be written in the same order as encryption. Decryption runs the inverse of each step in reverse order. After two rounds every output bit depends on every input bit."
+    },
+    {
+     "type": "table",
+     "title": "The four steps of a round",
+     "tag": "2.5 · The state and the rounds",
+     "headers": [
+      "Step",
+      "What it does",
+      "Gives"
+     ],
+     "rows": [
+      [
+       "SubBytes",
+       "Each byte through one fixed 256-entry S-box",
+       "Confusion (non-linear)"
+      ],
+      [
+       "ShiftRows",
+       "Row r rotates left by r bytes",
+       "Diffusion between columns"
+      ],
+      [
+       "MixColumns",
+       "Each column × a fixed 4 × 4 matrix",
+       "Diffusion within a column"
+      ],
+      [
+       "AddRoundKey",
+       "XOR with the 128-bit round key",
+       "The key"
+      ]
+     ],
+     "notes": "~5 min. The S-box is built from mathematics (the inverse in GF(2^8), then a fixed bit mixing), not chosen by hand, so it has no hidden trapdoor. Round keys come from the main key by the key expansion. AddRoundKey is the only step that uses the key."
+    },
+    {
+     "type": "table",
+     "title": "Arithmetic on bytes: three rules",
+     "tag": "2.5 · GF(2⁸)",
+     "headers": [
+      "Rule",
+      "How",
+      "Example"
+     ],
+     "rows": [
+      [
+       "Add",
+       "XOR",
+       "57 ⊕ 83 = d4"
+      ],
+      [
+       "02 • x",
+       "shift left 1; if top bit was 1, XOR 1b",
+       "02•63 = c6; 02•db = ad"
+      ],
+      [
+       "03 • x",
+       "(02 • x) ⊕ x",
+       "03 • 53 = a6 ⊕ 53 = f5"
+      ]
+     ],
+     "mono": [
+      2
+     ],
+     "notes": "~3 min. Students multiply as normal integers; drill only these three rules. 02 • db: db shifted gives b6 (the top bit fell off), and b6 ⊕ 1b = ad. 63 is below 80, so no 1b."
+    },
+    {
+     "type": "activity",
+     "title": "Pairs: round 1 by hand",
+     "tag": "2.5 · Worked example",
+     "mode": "pairs",
+     "minutes": 5,
+     "steps": [
+      "Key `00 01 02 … 0f`, plaintext `00 11 22 … ff` (FIPS-197).",
+      "AddRoundKey: XOR the first four bytes of plaintext and key.",
+      "MixColumns, first byte: c6 ⊕ f5 ⊕ e0 ⊕ 8c = ?"
+     ],
+     "notes": "~5 min. Pairs compute; then the reveal on the next slides gives each step. Expected: 00, 10, 20, 30; and 33, d3, 5f."
+    },
+    {
+     "type": "table",
+     "title": "Round 1 of AES-128 (FIPS-197 C.1)",
+     "tag": "2.5 · Worked example",
+     "lead": "AddKey = AddRoundKey with round key 0, then round key 1",
+     "headers": [
+      "Transformation",
+      "Detail",
+      "State after (hex)"
+     ],
+     "rows": [
+      [
+       "AddKey 0",
+       "11⊕01 = 10, 22⊕02 = 20",
+       "00102030 40506070 8090a0b0 c0d0e0f0"
+      ],
+      [
+       "SubBytes",
+       "S(00) = 63, S(10) = ca",
+       "63cab704 0953d051 cd60e0e7 ba70e18c"
+      ],
+      [
+       "ShiftRows",
+       "row 1: ca 53 60 70 → 53 60 70 ca",
+       "6353e08c 0960e104 cd70b751 bacad0e7"
+      ],
+      [
+       "MixColumns",
+       "c6⊕f5⊕e0⊕8c = 5f",
+       "5f726415 57f5bc92 f7be3b29 1db9f91a"
+      ],
+      [
+       "AddKey 1",
+       "key d6aa74fd…",
+       "89d810e8 855ace68 2d1843d8 cb128fe4"
+      ]
+     ],
+     "mono": [
+      2
+     ],
+     "reveal": true,
+     "caption": "Nine more rounds give 69c4e0d86a7b0430d8cdb78070b4c55a, as printed in FIPS 197.",
+     "notes": "~7 min. Before each row, ask what the step does to the state. Row 1: XOR byte by byte. Row 2: look up each byte (another check: S-box(53) = ed). Row 3: the first column is 63 ca b7 04; row 0 stays, row 1 rotates left by one. Row 4: the first column is now 63 53 e0 8c; c6 ⊕ f5 = 33, 33 ⊕ e0 = d3, d3 ⊕ 8c = 5f. Row 5: the first round key is d6aa74fdd2af72fadaa678f1d6ab76fe."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: MixColumns by hand",
+     "tag": "2.5 · Try it",
+     "mode": "individual",
+     "minutes": 9,
+     "task": "Column `db 13 53 45`. First output byte: 02•db ⊕ 03•13 ⊕ 53 ⊕ 45 = ad ⊕ 35 ⊕ 53 ⊕ 45 = **8e**. Compute the second: 01•db ⊕ 02•13 ⊕ 03•53 ⊕ 01•45. (02•13 needs no 1b: 13 is below 80.)",
+     "notes": "~9 min. Alone, then compare. Walk round: the usual error is multiplying as integers."
+    },
+    {
+     "type": "table",
+     "title": "Check: the second output byte",
+     "tag": "2.5 · Try it",
+     "headers": [
+      "Step",
+      "Value"
+     ],
+     "rows": [
+      [
+       "02 • 13",
+       "26 (just shift)"
+      ],
+      [
+       "03 • 53",
+       "f5"
+      ],
+      [
+       "db ⊕ 26",
+       "fd"
+      ],
+      [
+       "fd ⊕ f5",
+       "08"
+      ],
+      [
+       "08 ⊕ 45",
+       "**4d**"
+      ]
+     ],
+     "mono": [
+      1
+     ],
+     "highlight_rows": [
+      5
+     ],
+     "notes": "~1 min. The second output byte is 4d."
+    },
+    {
+     "type": "code",
+     "title": "Flip one bit: how many change?",
+     "tag": "2.5 · Avalanche",
+     "code": "from cryptography.hazmat.primitives.ciphers import (\n    Cipher, algorithms, modes)\n\ndef aes_block(key, block):   # one raw block: testing only\n    enc = Cipher(algorithms.AES(key), modes.ECB()).encryptor()\n    return enc.update(block) + enc.finalize()\n\nkey = bytes.fromhex(\"000102030405060708090a0b0c0d0e0f\")\npt = bytes.fromhex(\"00112233445566778899aabbccddeeff\")\nct = aes_block(key, pt)\nprint(ct.hex())\npt2 = bytes([pt[0] ^ 1]) + pt[1:]   # flip one bit\nct2 = aes_block(key, pt2)\ndiff = int.from_bytes(ct, \"big\") ^ int.from_bytes(ct2, \"big\")\nprint(\"bits changed:\", bin(diff).count(\"1\"), \"of 128\")",
+     "highlight": [
+      11,
+      12,
+      15
+     ],
+     "callouts": [
+      "Line 11 prints 69c4e0d8…c55a",
+      "Line 12: flip one plaintext bit",
+      "Predict: how many of 128 change?"
+     ],
+     "notes": "~6 min. Shortened from the notes (the print of ct2 is left out). Line 11 checks the FIPS 197 value. Before running, every student writes a guess for the number of changed bits. Nobody codes AES by hand; you call a tested library."
+    },
+    {
+     "type": "bigidea",
+     "title": "62 of 128 bits changed",
+     "tag": "2.5 · Avalanche",
+     "statement": "One flipped input bit changed **62** of the 128 output bits: close to the ideal of **half (64)**.",
+     "sub": "This is the avalanche effect from 2.3: diffusion at work.",
+     "notes": "~4 min. Compare with the guesses. Who guessed 1 bit? (Stream-cipher thinking.) Who guessed near 64? The second ciphertext was a556156c72876577f67f95a9d9e640a7: nothing like the first."
+    },
+    {
+     "type": "activity",
+     "title": "Check question 1",
+     "tag": "2.5 Check",
+     "mode": "class",
+     "minutes": 2,
+     "task": "Name the AES step that provides **non-linearity**, and the two steps that provide **diffusion**.",
+     "notes": "~2 min. Answer: SubBytes is non-linear (confusion); ShiftRows and MixColumns give diffusion."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "AES: 128-bit block; 10/12/14 rounds",
+      "State: 4 × 4 bytes, column by column",
+      "SubBytes, ShiftRows, MixColumns, AddRoundKey",
+      "Last round: no MixColumns",
+      "Add = XOR; 02 • x = shift (⊕ 1b)"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Compute 02 • 57.",
+      "Which AES step gives confusion?"
+     ],
+     "answers": [
+      "ae (57 shifted left; top bit was 0, so no 1b).",
+      "SubBytes."
+     ],
+     "notes": "~5 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "Modes of operation, public key and RSA",
+   "topics": "2.5, 2.6",
+   "objectives": [
+    "Explain what ECB leaks and what GCM adds",
+    "Generate a small RSA key pair",
+    "Encrypt and decrypt with RSA by square-and-multiply"
+   ],
+   "notes": "Session 8 of 10 (60 min). Today: using AES safely, then the key distribution problem and RSA. Lab 3 (AES-GCM) and Lab 2 (RSA) follow. Write on the board for the rest of the unit: encrypt with the receiver's public key; sign with the sender's private key.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "2.5",
+     "questions": [
+      "Name the four AES steps and the job of each."
+     ],
+     "answers": [
+      "SubBytes: confusion (non-linear S-box). ShiftRows: diffusion between columns. MixColumns: diffusion within a column. AddRoundKey: mixes in the round key."
+     ],
+     "notes": "~5 min. Alone, then compare."
+    },
+    {
+     "type": "code",
+     "title": "ECB: equal blocks show through",
+     "tag": "2.5 · Modes of operation",
+     "code": "from cryptography.hazmat.primitives.ciphers import (\n    Cipher, algorithms, modes)\n\nkey = bytes(range(16))\ndata = b\"PASS: Roll 17 OK\" * 2    # two identical blocks\nenc = Cipher(algorithms.AES(key), modes.ECB()).encryptor()\nct = enc.update(data) + enc.finalize()\nprint(ct[:16].hex())\nprint(ct[16:].hex())\nprint(\"blocks equal:\", ct[:16] == ct[16:])",
+     "highlight": [
+      5,
+      10
+     ],
+     "callouts": [
+      "Both lines: 168d375cc771adf9…",
+      "Prints blocks equal: True",
+      "Eve learns which records match"
+     ],
+     "notes": "~3 min. A mode of operation says how to encrypt messages longer than one block. ECB (electronic codebook) encrypts each block separately, so equal plaintext blocks give equal ciphertext blocks: an encrypted picture still shows its outline. In a class list, Eve could see which students got the same result. Use ECB only for single-block tests."
+    },
+    {
+     "type": "code",
+     "title": "GCM: encrypt and detect tampering",
+     "tag": "Lab 3 · AES-GCM",
+     "code": "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\nfrom cryptography.exceptions import InvalidTag\n\nkey = bytes(range(16))   # demo only: use generate_key\nnonce = bytes(12)        # demo only: os.urandom(12)\naes = AESGCM(key)\nct = aes.encrypt(nonce, b\"Exam at 10 am\", None)\nprint(len(ct), \"bytes:\", ct.hex())\nprint(aes.decrypt(nonce, ct, None))\nbad = bytes([ct[0] ^ 1]) + ct[1:]   # attacker flips one bit\ntry:\n    aes.decrypt(nonce, bad, None)\nexcept InvalidTag:\n    print(\"tampered ciphertext rejected\")",
+     "highlight": [
+      7,
+      10,
+      14
+     ],
+     "callouts": [
+      "29 bytes: 13 ciphertext + 16 tag",
+      "Prints b'Exam at 10 am'",
+      "Prints tampered ciphertext rejected",
+      "Fresh nonce per message"
+     ],
+     "notes": "~4 min. GCM (Galois/Counter Mode) is the usual choice today: it encrypts and adds an authentication tag that detects any change. Each message needs a fresh nonce (number used once). Lab 3 brief: this is the conventional (symmetric) cryptography lab; students change the message, flip other bytes, and try reusing a nonce. The fixed key and nonce are only to make the output repeatable."
+    },
+    {
+     "type": "warning",
+     "title": "AES alone does not make a program secure",
+     "tag": "2.5 · Common mistake",
+     "wrong": {
+      "text": "\"AES is secure, so **any program** that uses AES is secure.\""
+     },
+     "right": {
+      "text": "**ECB** leaks patterns; a **reused GCM nonce** can reveal plaintext and allow forgery; a key in the **source code** is no secret. Choose a safe mode, random nonces, and protect the key."
+     },
+     "notes": "~3 min. Key idea of 2.5: AES must be used in a safe mode such as GCM. Ask: what does ECB leak? (Which blocks are equal.)"
+    },
+    {
+     "type": "concept",
+     "title": "The key distribution problem",
+     "tag": "2.6 · Figure 2.9",
+     "points": [
+      "100 people: 100 × 99 / 2 = **4950** keys",
+      "**Public key**: published for everyone",
+      "**Private key**: kept secret",
+      "Lock with one, open only with the other",
+      "Open padlock for all; only Bikash has the key"
+     ],
+     "mermaid": "flowchart TB\n  P[Plaintext] --> E[Encrypt with Bikash's public key]\n  E --> C[Ciphertext]\n  C --> D[Decrypt with Bikash's private key]\n  D --> P2[Plaintext]",
+     "notes": "~4 min. Every cipher so far needs a shared key first. How does a customer in Biratnagar share a key with a shop in Kathmandu she has never visited? Diffie and Hellman published a way out in 1976. It rests on a one-way function: multiplying two large primes is easy; factoring the product is infeasible for 600+ digit numbers. A trapdoor one-way function is easy to reverse for whoever holds the secret, the private key."
+    },
+    {
+     "type": "algorithm",
+     "title": "RSA key generation",
+     "tag": "2.6 · RSA",
+     "steps": [
+      "Choose large primes p and q; n = p × q.",
+      "φ(n) = (p − 1)(q − 1).",
+      "Choose e: 1 < e < φ(n), gcd(e, φ(n)) = 1.",
+      "Find d: e × d mod φ(n) = 1 (extended Euclid).",
+      "Public key (e, n); private key d."
+     ],
+     "points": [
+      "Encrypt: c = mᵉ mod n",
+      "Decrypt: m = cᵈ mod n",
+      "Finding d needs φ(n), so factoring n"
+     ],
+     "notes": "~6 min. RSA: Rivest, Shamir and Adleman, 1977-78; security rests on factoring. d is the modular inverse of e. p, q and φ(n) are destroyed or kept secret. The message m must satisfy 0 ≤ m < n. Decryption works by Euler's theorem (not needed for the exam). Square-and-multiply: write the exponent as a sum of powers of 2, square repeatedly mod n, multiply the needed squares."
+    },
+    {
+     "type": "table",
+     "title": "RSA with small primes, by hand",
+     "tag": "2.6 · Worked example",
+     "lead": "Bikash chooses p = 5, q = 11",
+     "headers": [
+      "Step",
+      "Working",
+      "Result"
+     ],
+     "rows": [
+      [
+       "n and φ",
+       "n = 5 × 11; φ = 4 × 10",
+       "n = 55, φ = 40"
+      ],
+      [
+       "Choose e",
+       "gcd(3, 40) = 1",
+       "e = 3"
+      ],
+      [
+       "Find d",
+       "40 = 13 × 3 + 1 → d = −13 mod 40",
+       "d = 27 (3 × 27 = 81)"
+      ],
+      [
+       "Encrypt 9",
+       "9³ = 729 = 13 × 55 + 14",
+       "c = 14"
+      ],
+      [
+       "Decrypt 14²⁷",
+       "27 = 16 + 8 + 2 + 1; squares 31, 26, 16, 36",
+       "m = 9"
+      ]
+     ],
+     "reveal": true,
+     "notes": "~10 min. Before each row, the class works the step. Row 3: if d comes out negative, add φ(n): −13 + 40 = 27. Always finish with the check e × d mod φ(n) = 1. Row 5: squares mod 55: 14² → 31; 31² → 26 (14^4); 26² → 16 (14^8); 16² → 36 (14^16). Multiply 14^16 × 14^8 × 14^2 × 14^1: 36 × 16 mod 55 = 26; 26 × 31 mod 55 = 36; 36 × 14 mod 55 = 9. Bikash recovers Asha's 9."
+    },
+    {
+     "type": "code",
+     "title": "Square-and-multiply in Python",
+     "tag": "2.6 · Code",
+     "code": "def power_mod(base, exp, n):\n    result, square = 1, base % n\n    for bit in reversed(bin(exp)[2:]):   # lowest bit first\n        if bit == \"1\":\n            result = result * square % n\n            print(\"  use\", square, \"-> result\", result)\n        square = square * square % n     # next square\n    return result\n\nprint(power_mod(14, 27, 55))",
+     "highlight": [
+      5,
+      7
+     ],
+     "callouts": [
+      "use 14 → 14, use 31 → 49",
+      "use 16 → 14, use 36 → 9",
+      "Prints 9",
+      "4 squarings + 3 multiplications, not 26"
+     ],
+     "notes": "~5 min. The code works through the bits from the lowest, so it multiplies the squares in a different order from the hand method; multiplication mod n does not depend on order, so the answer is the same. The squares used, 14, 31, 16, 36, are 14^1, 14^2, 14^8, 14^16. For a 2048-bit exponent this is the difference between milliseconds and forever."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: an RSA key pair",
+     "tag": "2.6 · Try it",
+     "mode": "individual",
+     "minutes": 9,
+     "task": "p = 7, q = 13, e = 5, so n = 91 and φ(n) = 72. Extended Euclid starts: 72 = 14 × 5 + 2, and 5 = 2 × 2 + 1. Finish it to find **d**, check e × d mod 72 = 1, and encrypt **m = 10**.",
+     "notes": "~9 min. Alone, then compare. Students lose the signs in extended Euclid; insist on the final check."
+    },
+    {
+     "type": "table",
+     "title": "Check: p = 7, q = 13, e = 5",
+     "tag": "2.6 · Try it",
+     "headers": [
+      "Step",
+      "Working",
+      "Result"
+     ],
+     "rows": [
+      [
+       "Back-substitute",
+       "1 = 5 − 2 × 2 = 5 − 2 × (72 − 14 × 5) = 29 × 5 − 2 × 72",
+       "d = 29"
+      ],
+      [
+       "Check",
+       "5 × 29 = 145 = 2 × 72 + 1",
+       "1 ✓"
+      ],
+      [
+       "Encrypt",
+       "10⁵ mod 91",
+       "c = 82"
+      ]
+     ],
+     "notes": "~1 min. Students check their working."
+    },
+    {
+     "type": "activity",
+     "title": "Interactive: the RSA toy, part 1",
+     "tag": "2.6 · rsa-toy.html",
+     "mode": "class",
+     "minutes": 3,
+     "steps": [
+      "Enter p = 5, q = 11, e = 3, m = 9.",
+      "**Predict** c and d, then press **Generate, encrypt, decrypt**.",
+      "Now e = 5. **Predict** why the page refuses it."
+     ],
+     "notes": "~3 min. Open interactive/rsa-toy.html. Expected: c = 14, d = 27. With e = 5: gcd(5, 40) = 5, so no d exists (5d always ends in 0 or 5) and messages could not be decrypted uniquely."
+    },
+    {
+     "type": "code",
+     "title": "Lab 2 brief: RSA with the textbook numbers",
+     "tag": "Lab 2 · RSA",
+     "code": "p, q, e = 61, 53, 17\nn = p * q\nphi = (p - 1) * (q - 1)\nd = pow(e, -1, phi)       # modular inverse (Python 3.8+)\nm = 65\nc = pow(m, e, n)          # encrypt with (e, n)\nprint(\"n =\", n, \" phi =\", phi, \" d =\", d)\nprint(\"encrypt\", m, \"->\", c)\nprint(\"decrypt\", c, \"->\", pow(c, d, n))",
+     "highlight": [
+      4,
+      6
+     ],
+     "callouts": [
+      "n = 3233  phi = 3120  d = 2753",
+      "encrypt 65 -> 2790",
+      "decrypt 2790 -> 65"
+     ],
+     "notes": "~2 min. Lab 2. pow(e, -1, phi) computes the modular inverse; pow(m, e, n) does square-and-multiply internally. Real RSA uses n of at least 2048 bits, and adds random padding (OAEP) because textbook RSA always gives the same ciphertext for the same message."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "ECB leaks equal blocks; GCM adds a tag",
+      "Public key solves key distribution",
+      "RSA: n = pq, e × d mod φ(n) = 1",
+      "c = mᵉ mod n, m = cᵈ mod n",
+      "Square-and-multiply for big powers"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "What does ECB leak?",
+      "With p = 3, q = 11, e = 7, find d."
+     ],
+     "answers": [
+      "Which plaintext blocks are equal (equal blocks give equal ciphertext blocks).",
+      "n = 33, φ = 20; 20 = 2 × 7 + 6, 7 = 1 × 6 + 1, so 1 = 3 × 7 − 20 and d = 3 (7 × 3 = 21 = 20 + 1)."
+     ],
+     "notes": "~4 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "Diffie-Hellman, hashes and MACs",
+   "topics": "2.6, 2.7",
+   "objectives": [
+    "Carry out a Diffie-Hellman exchange",
+    "Explain the man-in-the-middle attack",
+    "Compare a hash with a MAC"
+   ],
+   "notes": "Session 9 of 10 (60 min). Today: agreeing a key in public, why that needs authentication, and how hashes and MACs detect change.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Lab 2 · 2.6 Check",
+     "questions": [
+      "Give one result from Lab 2.",
+      "In RSA, which values are public and which are private? What would Eve gain if she could factor n?"
+     ],
+     "answers": [
+      "For example: n = 3233, d = 2753; 65 encrypts to 2790 and decrypts back to 65.",
+      "Public: e and n. Private: d (and p, q, φ(n)). Factoring n gives p and q, then φ(n), then d: she reads every message."
+     ],
+     "notes": "~5 min. From memory, then compare."
+    },
+    {
+     "type": "concept",
+     "title": "Diffie-Hellman key exchange",
+     "tag": "2.6 · Definition",
+     "points": [
+      "Public: prime **p**, generator **g**",
+      "Asha: secret a, sends A = gᵃ mod p",
+      "Bikash: secret b, sends B = gᵇ mod p",
+      "Both: s = Bᵃ mod p = Aᵇ mod p",
+      "Eve must solve the **discrete logarithm**"
+     ],
+     "code": "(g^b)^a = (g^a)^b = g^(ab)\n\nEve sees: p, g, A, B\nEve needs: a or b",
+     "split": 0.55,
+     "notes": "~3 min. Diffie and Hellman solved a slightly different problem: agree on a shared secret over a public channel, without sending the key at all. A generator is a number whose powers mod p produce every value from 1 to p − 1. Recovering a from A is the discrete logarithm problem, infeasible for large p."
+    },
+    {
+     "type": "diagram",
+     "title": "The messages of Diffie-Hellman",
+     "tag": "2.6 · Figure 2.10",
+     "mermaid": "sequenceDiagram\n  participant A as Asha (secret a)\n  participant B as Bikash (secret b)\n  A->>B: p, g, A = g^a mod p\n  B->>A: B = g^b mod p\n  Note over A: s = B^a mod p\n  Note over B: s = A^b mod p",
+     "caption": "The key itself is never sent.",
+     "notes": "~2 min. Point at what crosses the network: p, g, A and B. The secrets a and b never leave their owners."
+    },
+    {
+     "type": "table",
+     "title": "Diffie-Hellman with p = 23, g = 5",
+     "tag": "2.6 · Worked example",
+     "lead": "Asha picks a = 6; Bikash picks b = 15",
+     "headers": [
+      "Who",
+      "Computes",
+      "Result"
+     ],
+     "rows": [
+      [
+       "Asha sends",
+       "5² mod 23 = 2; 5⁴ → 4; 5⁶ = 4 × 2",
+       "A = 8"
+      ],
+      [
+       "Bikash sends",
+       "5¹⁵ mod 23",
+       "B = 19"
+      ],
+      [
+       "Asha's key",
+       "19² → 16; 16² → 3 (19⁴); 3 × 16 mod 23",
+       "s = 2"
+      ],
+      [
+       "Bikash's key",
+       "8¹⁵ mod 23",
+       "s = 2"
+      ]
+     ],
+     "reveal": true,
+     "caption": "Eve saw only 23, 5, 8 and 19.",
+     "notes": "~5 min. Before each row, the class predicts. Row 1: 5^2 mod 23 = 2, so 5^4 gives 2^2 = 4, and 5^6 = 5^4 × 5^2 = 4 × 2 = 8. Rows 3 and 4: both get 2. The code in the notes prints 'Asha sends 8 and Bikash sends 19' and 'Asha's key: 2  Bikash's key: 2'."
+    },
+    {
+     "type": "activity",
+     "title": "Interactive: the RSA toy, part 2",
+     "tag": "2.6 · rsa-toy.html",
+     "mode": "class",
+     "minutes": 5,
+     "steps": [
+      "Open the **Diffie-Hellman** panel.",
+      "Enter p = 23, g = 5, a = 6, b = 15.",
+      "**Predict** the shared key, then press **Exchange**.",
+      "Change a. Does Bikash's key still match Asha's?"
+     ],
+     "notes": "~5 min. Expected: 2. Step 4: yes, both sides always agree, whatever secrets they pick."
+    },
+    {
+     "type": "concept",
+     "title": "Man in the middle",
+     "tag": "2.6 · Weakness",
+     "points": [
+      "Neither side knows **who** sent the value",
+      "Eve runs one exchange with each side",
+      "She decrypts, reads, re-encrypts",
+      "Cure: **sign** the values, with certificates"
+     ],
+     "mermaid": "flowchart TB\n  A[Asha] <-->|key 1| E[Eve]\n  E <-->|key 2| B[Bikash]",
+     "notes": "~3 min. Eve intercepts Asha's value and sends Bikash her own, and the same in the other direction. She shares one key with Asha and another with Bikash, decrypts each message, reads or changes it, and re-encrypts it for the other side. Neither notices, because the values are not authenticated. Signatures and certificates come next session."
+    },
+    {
+     "type": "table",
+     "title": "Symmetric or asymmetric?",
+     "tag": "2.6 · Comparison",
+     "headers": [
+      "Criterion",
+      "Symmetric (DES, AES)",
+      "Asymmetric (RSA, DH)"
+     ],
+     "rows": [
+      [
+       "Keys",
+       "One shared secret key",
+       "A key pair per user"
+      ],
+      [
+       "Keys for n users",
+       "n(n − 1)/2",
+       "n pairs"
+      ],
+      [
+       "Speed",
+       "Very fast",
+       "Much slower"
+      ],
+      [
+       "Key distribution",
+       "Needs a secure channel first",
+       "Public keys can be published"
+      ],
+      [
+       "Based on",
+       "Confusion, diffusion, key length",
+       "Factoring, discrete logarithm"
+      ],
+      [
+       "Main use",
+       "Bulk data",
+       "Key exchange, signatures"
+      ]
+     ],
+     "notes": "~4 min. Misconception to mention: 'public key replaced symmetric encryption'. No: it is much slower, so real systems combine both. Public key methods exchange a fresh AES key, and AES encrypts the data (session 10)."
+    },
+    {
+     "type": "bigidea",
+     "title": "A hash is a fingerprint of data",
+     "tag": "2.7 · Definition",
+     "statement": "A **cryptographic hash** maps any message to a short fixed-length digest. It is **one-way** and **collision-resistant**.",
+     "sub": "No key: anyone can compute it. A tiny change gives a completely different digest.",
+     "notes": "~2 min. One-way: infeasible to find a message with a given hash. Collision-resistant: infeasible to find two different messages with the same hash. Ask: what would happen if you changed Rs 500 to Rs 5000?"
+    },
+    {
+     "type": "code",
+     "title": "SHA-256 and HMAC in Python",
+     "tag": "2.7 · Hashes",
+     "code": "import hashlib\nimport hmac\n\nfor msg in [b\"Pay Ram Rs 500\", b\"Pay Ram Rs 5000\"]:\n    print(hashlib.sha256(msg).hexdigest()[:16], msg.decode())\ntag = hmac.new(b\"Jefe\", b\"what do ya want for nothing?\",\n               hashlib.sha256)\nprint(tag.hexdigest())",
+     "highlight": [
+      5,
+      8
+     ],
+     "callouts": [
+      "6347627058f1a41f Pay Ram Rs 500",
+      "3de0ad87d6a606ba Pay Ram Rs 5000",
+      "HMAC: 5bdcc146…3843 (RFC 4231)",
+      "MD5 (2004), SHA-1 (2017): broken"
+     ],
+     "notes": "~4 min. The first two lines show the first 16 hex digits of each SHA-256 hash: one extra 0 changes everything. SHA-256 gives a 256-bit hash. Practical collisions were found for MD5 in 2004 and SHA-1 in 2017 (the notes mark the years [verify]), so they must not be used for signatures. SHA-2 and SHA-3 are the current standards. The HMAC line is a published test case from RFC 4231, so you can check your own implementation."
+    },
+    {
+     "type": "concept",
+     "title": "MAC: a hash with a secret key",
+     "tag": "2.7 · MACs",
+     "points": [
+      "Plain hash: Eve changes data, computes a new hash",
+      "**MAC**: computed from message + **shared key**",
+      "Receiver recomputes; match = unchanged, from a key holder",
+      "**HMAC**: the standard MAC from a hash",
+      "Both hold the key: no proof to a judge"
+     ],
+     "notes": "~3 min. This fixes the weakness from Unit 1 (starter of session 1, Q2). Eve can change the message, but without the key she cannot compute the matching MAC. Because both sides hold the same key, a MAC cannot prove to a third party which of them made it."
+    },
+    {
+     "type": "code",
+     "title": "Unit 1's marks, now with HMAC",
+     "tag": "2.7 · MACs",
+     "code": "import hashlib\nimport hmac\n\nkey = b\"college-secret-2026\"     # college and university only\ndef tag(data):\n    return hmac.new(key, data, hashlib.sha256).hexdigest()\n\nsent = b\"Roll 17: 68 marks\"\nt = tag(sent)                     # college sends record + t\nforged = b\"Roll 17: 98 marks\"\neve_t = hashlib.sha256(forged).hexdigest()   # no key\nprint(\"genuine record accepted:\",\n      hmac.compare_digest(t, tag(sent)))\nprint(\"forged record accepted: \",\n      hmac.compare_digest(eve_t, tag(forged)))",
+     "highlight": [
+      4,
+      11,
+      15
+     ],
+     "callouts": [
+      "genuine record accepted: True",
+      "forged record accepted:  False",
+      "No key: Eve's best is a plain hash",
+      "compare_digest: constant time"
+     ],
+     "notes": "~6 min. The college sends each record with its HMAC. Eve changes 68 to 98, but without the key the best she can attach is a plain hash, which does not match. compare_digest compares in constant time, so the time taken does not leak how many characters matched."
+    },
+    {
+     "type": "activity",
+     "title": "Pairs: practice question Q6",
+     "tag": "Q6 · 2 marks",
+     "mode": "pairs",
+     "minutes": 8,
+     "task": "Unit 1 stored a hash of a student's marks to detect changes. Why does an **HMAC** protect better than that plain hash? Write a 2-mark answer (about 60 words).",
+     "notes": "~8 min. 5 min writing, then read two answers. Model: anyone can compute a plain hash, so an attacker who changes the marks can store a new matching hash. An HMAC needs the secret key, so without it the attacker cannot produce a valid code for the changed marks, and the change is detected."
+    },
+    {
+     "type": "warning",
+     "title": "Hashing is not encryption",
+     "tag": "2.7 · Common mistake",
+     "wrong": {
+      "text": "\"Hashing is a kind of encryption\": both scramble data."
+     },
+     "right": {
+      "text": "Encryption is **reversible with a key**. A hash has **no key** and **cannot be reversed**. A hash alone gives neither secrecy nor proof of origin."
+     },
+     "notes": "~4 min. Ask: can you 'decrypt' a SHA-256 hash? (No; there is no key and it is one-way.) Then: what does a hash alone prove? (That data matches the hash, if the hash itself is safe; nothing about who made it.)"
+    },
+    {
+     "type": "summary",
+     "points": [
+      "DH: agree s = gᵃᵇ mod p in public",
+      "Unauthenticated DH: man in the middle",
+      "Hash: fixed-length, one-way, no key",
+      "MAC: shared key proves integrity and origin",
+      "MAC: no non-repudiation"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Diffie-Hellman with p = 11, g = 2, a = 3: what does Asha send?",
+      "Why does a MAC not give non-repudiation?"
+     ],
+     "answers": [
+      "A = 2³ mod 11 = 8.",
+      "Both parties hold the same key, so either could have made the MAC; the sender can deny it."
+     ],
+     "notes": "~5 min. Collect the slips."
+    }
+   ]
+  },
+  {
+   "title": "Signatures, hybrid encryption and PKI; review",
+   "topics": "2.7",
+   "objectives": [
+    "Sign and verify with a small RSA key",
+    "Explain hybrid encryption and certificates",
+    "Choose tools for a realistic system"
+   ],
+   "notes": "Session 10 of 10 (60 min). Today: digital signatures, how real protocols combine the tools, certificates, then the Pokhara case study that pulls the whole unit together. Set Q13 and Q14 as revision.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "2.7",
+     "questions": [
+      "Hash vs MAC: what does each need?",
+      "What does each prove?"
+     ],
+     "answers": [
+      "A hash needs no key; a MAC needs a shared secret key.",
+      "A hash detects change only if the hash itself is safe; a MAC proves integrity and origin to the other key holder."
+     ],
+     "notes": "~5 min. From memory, then compare."
+    },
+    {
+     "type": "concept",
+     "title": "Digital signatures",
+     "tag": "2.7 · Definition",
+     "points": [
+      "Made with the signer's **private** key",
+      "Checked by anyone with the **public** key",
+      "Unforgeable, authentic, not alterable, not reusable",
+      "Together: **non-repudiation**",
+      "Sign the **hash**, not the whole document"
+     ],
+     "notes": "~3 min. Non-repudiation: the signer cannot later deny signing. With RSA, signing is 'encrypting' with the private key. RSA is slow and the hash is short, so the signer hashes the document first and signs only the hash. Remind: encrypt with the receiver's public key; sign with the sender's private key."
+    },
+    {
+     "type": "diagram",
+     "title": "Signing and verifying a document",
+     "tag": "2.7 · Figure 2.11",
+     "mermaid": "flowchart LR\n  M[Document] --> H1[Hash]\n  H1 --> S[Sign with private key]\n  S --> SIG[Signature]\n  M --> H2[Verifier hashes document]\n  SIG --> V[Check with public key]\n  H2 --> CMP{Equal?}\n  V --> CMP",
+     "caption": "The verifier hashes the received document and checks the signature with the public key.",
+     "notes": "~2 min. Trace both paths with your finger: top is the signer, bottom is the verifier."
+    },
+    {
+     "type": "table",
+     "title": "Signing a hash with the small RSA key",
+     "tag": "2.7 · Worked example",
+     "lead": "Bikash's key: n = 55, e = 3, private d = 27. Document hash h = 13",
+     "headers": [
+      "Step",
+      "Working",
+      "Result"
+     ],
+     "rows": [
+      [
+       "Sign",
+       "s = hᵈ mod n = 13²⁷ mod 55",
+       "s = 7"
+      ],
+      [
+       "Verify",
+       "7³ mod 55 = 13 (343 = 6 × 55 + 13)",
+       "= Asha's hash 13: valid"
+      ],
+      [
+       "Forgery",
+       "Eve changes the document: its hash changes",
+       "No d, no matching signature"
+      ]
+     ],
+     "reveal": true,
+     "notes": "~3 min. Before each row, ask the class what happens. Signing uses the private d; verifying uses only the public (3, 55)."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: verify a signature",
+     "tag": "2.7 · Try it",
+     "mode": "individual",
+     "minutes": 2,
+     "task": "Public key (3, 55). Bikash's signature on another document is **s = 2**. Asha's hash of the document she received is **8**. Is the signature valid? (First step: 2³ = 8.)",
+     "notes": "~2 min. Answer: 2^3 mod 55 = 8, which equals Asha's hash 8, so the signature is valid. Take the answer from the room."
+    },
+    {
+     "type": "diagram",
+     "title": "Hybrid encryption",
+     "tag": "2.7 · Figure 2.12",
+     "mermaid": "flowchart LR\n  K[Random AES session key] --> RSA[Encrypt with Bikash's public key]\n  F[Large file] --> AES[Encrypt with AES session key]\n  K --> AES\n  RSA --> OUT[Send both to Bikash]\n  AES --> OUT",
+     "caption": "Public key for the small key, AES for the bulk data. HTTPS does the same.",
+     "notes": "~2 min. A session key is used for one session only. If Asha also signs the session key with her private key, Bikash knows it came from her. HTTPS (Unit 5's TLS) usually uses a Diffie-Hellman exchange signed by the server."
+    },
+    {
+     "type": "concept",
+     "title": "Certificates and the chain of trust",
+     "tag": "2.7 · Figure 2.13",
+     "points": [
+      "**Certificate**: binds a name to a public key",
+      "Signed by a **certification authority (CA)**",
+      "X.509: name, key, issuer, validity, serial, signature",
+      "Trust starts at a preinstalled **root CA**",
+      "Stolen key: certificate **revoked**"
+     ],
+     "mermaid": "flowchart TB\n  R[Root CA: self-signed, preinstalled] -->|signs| I[Intermediate CA]\n  I -->|signs| S[Server: bank website]\n  S -->|presents to| B[Your browser]",
+     "notes": "~3 min. The gap: how does Asha know a public key really belongs to Bikash? If Eve publishes her own key under Bikash's name, Asha encrypts for Eve: man in the middle again. A PKI is the set of CAs, policies, procedures and software that issue, store and revoke certificates. Browsers check revocation lists or ask the CA online. In Nepal, the Electronic Transactions Act 2063 (2008) gives digital signatures legal force and provides for licensed CAs (the notes mark this [verify]); Unit 7 returns to it."
+    },
+    {
+     "type": "table",
+     "title": "Hash, MAC or signature?",
+     "tag": "2.7 · Comparison",
+     "headers": [
+      "Criterion",
+      "Hash",
+      "MAC (HMAC)",
+      "Digital signature"
+     ],
+     "rows": [
+      [
+       "Key used",
+       "None",
+       "Shared secret",
+       "Private signs, public verifies"
+      ],
+      [
+       "Proves origin",
+       "No",
+       "To the other key holder",
+       "To anyone"
+      ],
+      [
+       "Non-repudiation",
+       "No",
+       "No",
+       "Yes"
+      ],
+      [
+       "Example",
+       "Download checksum",
+       "API request authentication",
+       "Signed app update"
+      ]
+     ],
+     "notes": "~2 min. Full table in the notes, with 'detects change' and 'speed' rows. Use it for the ConcepTest that follows."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 4",
+     "question": "Two banks exchange payment files. Either bank may later deny that it sent a file. What should protect the files?",
+     "options": [
+      "A SHA-256 hash sent with each file",
+      "An HMAC with a key shared by both banks",
+      "A digital signature with the sender's private key",
+      "AES-GCM encryption with a shared key"
+     ],
+     "answer": "C",
+     "explain": "Only the sender holds the private key, so only a signature gives non-repudiation. Hash: anyone can recompute it. HMAC and GCM: both banks hold the key.",
+     "notes": "~5 min. Vote, quick pair discussion, vote again. A: anyone who changes the file can compute a new hash. B: both banks hold the key, so either could have made the MAC. D: the GCM tag is also a shared-key check, and encryption gives secrecy, not proof of origin to a third party."
+    },
+    {
+     "type": "activity",
+     "title": "Case study: the Pokhara marks transfer",
+     "tag": "Q15 · In-class activity",
+     "mode": "groups",
+     "minutes": 23,
+     "steps": [
+      "A college e-mails exam marks to the university as a **plain spreadsheet**. Employers must check marksheets online.",
+      "**Think (3 min):** alone, list the threats: interception, modification, fabrication.",
+      "**Group (12 min):** table of goal | threat | tool | where the key lives. Draw how an employer verifies a marksheet.",
+      "**Share (8 min):** two groups present; the class looks for an attack they missed."
+     ],
+     "notes": "~23 min. Groups of three. Expected output: AES-GCM for confidentiality and integrity of the marks file; the AES session key sent with RSA or agreed by authenticated Diffie-Hellman (hybrid, Figure 2.12); the college's signature on the file (better than an HMAC: the college cannot later deny the marks); marksheets signed with the university's private key; the university's public key in a CA certificate (Figure 2.13), so employers verify offline; a note on the Electronic Transactions Act 2063. Strong groups say keys must not sit in source code or travel by the same e-mail. A missed attack to raise: a fake university website."
+    },
+    {
+     "type": "concept",
+     "title": "SolarWinds: what a signature proves",
+     "tag": "2.7 · Unit 1 link",
+     "points": [
+      "Malicious code added **inside the build system**",
+      "Then signed: the update had a **valid** signature",
+      "Proves: from the key holder, unchanged **after signing**",
+      "Does not prove: the code is **safe**",
+      "Needs secure builds, review, detection"
+     ],
+     "notes": "~4 min. A signature proves who signed, not that what was signed is safe. So signatures defeat modification in transit and fabrication by outsiders, but not a compromise inside the signer. This sets up Q14."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Signature: private key signs the hash",
+      "Anyone verifies: non-repudiation",
+      "Hybrid: public key for the key, AES for data",
+      "Certificate: CA binds name to public key",
+      "A valid signature does not mean safe code"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "What does a certificate bind together?",
+      "Where does the chain of trust start?"
+     ],
+     "answers": [
+      "A name (the subject) and a public key, signed by a CA.",
+      "At a root CA certificate: self-signed and preinstalled in the operating system or browser."
+     ],
+     "notes": "~5 min. Collect the slips. Set Q13 (DES, Double DES, 3DES vs AES) and Q14 (hashes, MACs, signatures, certificates and SolarWinds) as revision."
+    }
+   ]
+  }
+ ]
+}

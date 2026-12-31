@@ -1,0 +1,868 @@
+{
+ "unit": 1,
+ "notes": "Unit 1: Introduction. Three sessions of 60 minutes in week 1. Session 1: the meaning of computer security and computer criminals (1.1, 1.2). Session 2: methods of defense and elements of security (1.3, 1.4), with the weakest-link.html page and the hash program. Session 3: threats and information vs network security (1.5, 1.6), ending with the Pokhara cooperative case. No course lab belongs to this unit: use the practical hours to install Python 3.8+, the cryptography package, Wireshark and Nmap.",
+ "map_notes": "This unit gives the vocabulary for the whole course. Every later unit is a set of controls for the threats named here: Unit 2 encryption, Units 3 to 5 programs, databases and networks, Units 6 and 7 planning, law and ethics.",
+ "sessions": [
+  {
+   "title": "Meaning of computer security, computer criminals",
+   "topics": "1.1, 1.2",
+   "objectives": [
+    "Define vulnerability, threat, attack and control",
+    "Explain confidentiality, integrity and availability (C-I-A)",
+    "Apply the principle of easiest penetration",
+    "Classify attackers and analyze one with MOM"
+   ],
+   "notes": "Session 1 of 3. Today: the four words of security, the C-I-A goals, easiest penetration, and who attacks and why. Language tip: a threat is a possibility; an attack is something that happens.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Before you start",
+     "questions": [
+      "On Linux, a file has permissions `rw-r-----`. Who can read it, and who can change it?",
+      "A student logs in to a website over HTTP on the hostel Wi-Fi. Why can another user on the same Wi-Fi possibly read the password, while with HTTPS they cannot?",
+      "Why does a bank take a backup of its database every day, even when nothing has gone wrong?"
+     ],
+     "answers": [
+      "The owner can read and write (change) it; the file's group can only read it; others have no access.",
+      "HTTP sends plain text, so captured packets show the password. HTTPS encrypts the data, so captured packets are unreadable without the key.",
+      "Data can be lost at any time (disk failure, mistake, attack). A recent backup limits the loss to at most one day of work."
+     ],
+     "notes": "~5 min. Students answer on paper from memory (OS, networks and DBMS courses), then compare with a neighbour. Take answers from the room. Q1 is a software control, Q2 is interception, Q3 is recovery: we name all three today and in Session 2."
+    },
+    {
+     "type": "diagram",
+     "title": "Last night, someone changed marks on our portal",
+     "tag": "The big picture · Figure 1.1",
+     "mermaid": "mindmap\n  root((Computer security))\n    Meaning\n      Four words, C-I-A\n      Easiest penetration\n    Criminals\n      Kinds of attacker\n      Method, opportunity, motive\n    Defense\n      Five methods\n      Five kinds of control\n    Elements\n      Six components\n    Threats\n      Four classes\n    Scope\n      Information vs network",
+     "caption": "Figure 1.1: Concept map of Unit 1 (shortened)",
+     "notes": "~5 min. Hook: in May 2017 the WannaCry ransomware locked files in hospitals and offices worldwide within days. In 2020 attackers hid malicious code in a SolarWinds update that thousands of organizations installed. Now imagine: someone changed a few marks on our results portal last night. Ask: was it a weak password, a careless staff member, or an unpatched server? To answer, we need precise words. Figure 1.1 is the map of the unit; point at each branch."
+    },
+    {
+     "type": "concept",
+     "title": "The wall, the crack, the water and the finger",
+     "tag": "1.1 · Figure 1.2",
+     "lead": "Pfleeger's picture, on the results portal:",
+     "points": [
+      "**Vulnerability** (the crack): admin password `admin123`",
+      "**Threat** (the water): a student wanting better marks",
+      "**Attack**: guessing the password and editing marks",
+      "**Control** (the finger): a strong-password rule"
+     ],
+     "mermaid": "flowchart TB\n  T[Threat] -- exploits --> V[Vulnerability]\n  V -- in --> A[Asset]\n  T -. carried out .-> AT[Attack]\n  AT -- harms --> A\n  C[Control] -- blocks --> V",
+     "split": 0.5,
+     "notes": "~6 min. Tell the picture: a person behind a wall holding back rising water. A crack is a weakness; a finger in the crack stops the water. Definitions: a vulnerability is a weakness that could be used to cause harm; a threat is a set of circumstances with the potential to cause loss or harm; an attack is a threat carried out by exploiting a vulnerability; a control removes or reduces a vulnerability. Computer security protects the assets (hardware, software, data, and the people, procedures and networks around them) so they keep C-I-A. If students mix the words: a house. Unlocked back door = vulnerability, burglar in the area = threat, burglar walking in = attack, lock = control. Stress: a threat becomes an attack only when someone exploits a vulnerability."
+    },
+    {
+     "type": "table",
+     "title": "The three goals: C-I-A",
+     "tag": "1.1 · The C-I-A triad",
+     "headers": [
+      "Goal",
+      "Assets are...",
+      "Broken when..."
+     ],
+     "rows": [
+      [
+       "**Confidentiality**",
+       "accessed only by authorized parties",
+       "a list leaks"
+      ],
+      [
+       "**Integrity**",
+       "changed only by authorized parties, in authorized ways",
+       "marks are changed"
+      ],
+      [
+       "**Availability**",
+       "accessible to authorized parties when needed",
+       "the site crashes"
+      ]
+     ],
+     "caption": "Trade-off: locking data away helps confidentiality but can hurt availability.",
+     "notes": "~6 min. Examples in full: a leaked customer list; changed marks; a crashed results site. Confidentiality covers reading, viewing, printing, even knowing that an asset exists. Ask the class for one banking example of each before you move on (balance seen by a stranger; payee account changed; cannot log in to pay a bill). Then the trade-off: a bank that locks customers out after one wrong password gains confidentiality but loses availability."
+    },
+    {
+     "type": "bigidea",
+     "tag": "1.1 · Definition",
+     "statement": "**Principle of easiest penetration:** an intruder must be expected to use *any* available means of penetration.",
+     "sub": "Not necessarily the most obvious means, nor the one with the strongest defense. A system is only as strong as its weakest point.",
+     "notes": "~2 min. Have students say it back. This is a 2-mark exam definition (Q2). 'Easiest' does not mean 'most obvious': the attacker picks the cheapest path.",
+     "title": "Attackers take the easiest way in"
+    },
+    {
+     "type": "table",
+     "title": "Finding the easiest way into the results portal",
+     "tag": "1.1 · Worked example",
+     "headers": [
+      "Way in",
+      "Attacker effort (hours)"
+     ],
+     "rows": [
+      [
+       "Guess a staff password",
+       "2"
+      ],
+      [
+       "Sniff the hostel Wi-Fi (capture its traffic)",
+       "3"
+      ],
+      [
+       "Phish a staff member (fake message)",
+       "4"
+      ],
+      [
+       "Exploit the unpatched web server",
+       "6"
+      ],
+      [
+       "Walk into the server room",
+       "8"
+      ]
+     ],
+     "caption": "Teaching numbers, not measurements.",
+     "notes": "~4 min. Step 1: we list every way in, including people and the building. Ask the class to predict: which way does the attacker take? Take a show of hands for each row. Step 2: the minimum of 2, 3, 4, 6 and 8 is 2. Step 3: the attacker guesses a staff password, so spending first on the server room (8) does nothing for the real risk. Point out that the server room is the most visible target but never the easiest path."
+    },
+    {
+     "type": "warning",
+     "title": "The strongest firewall does not make it secure",
+     "tag": "1.1 · Common mistake",
+     "wrong": {
+      "text": "\"If we buy the strongest **firewall** (a filter on network traffic) or encryption, the system is secure.\""
+     },
+     "right": {
+      "text": "The attacker simply moves to a weak password, a tricked employee or an unlocked room. Security belongs to the **whole system**: fix the weakest point first."
+     },
+     "notes": "~2 min. Link back to the table: a firewall raises the server path, but the 2-hour password path stays. Key idea of 1.1: a threat becomes an attack by exploiting a vulnerability; controls reduce vulnerabilities, and attackers take the easiest way in."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 1",
+     "question": "The college has not patched its web server for six months. No one has broken in yet. In Pfleeger's terms, the unpatched server is:",
+     "options": [
+      "A threat",
+      "An attack",
+      "A vulnerability",
+      "An asset"
+     ],
+     "answer": "C",
+     "explain": "\"Unpatched\" is the weakness (the crack). The server is an asset; there is no attack until someone exploits the weakness.",
+     "notes": "~7 min. Vote, pairs discuss 2 min, vote again. A: mixes up the weakness (the crack) with the danger (the water). B: thinks exposure already counts as an attack; an attack needs someone to exploit the weakness. D: names the object rather than its weak state. The server is an asset, but 'unpatched' is the vulnerability."
+    },
+    {
+     "type": "table",
+     "title": "Kinds of computer criminal",
+     "tag": "1.2 · Who attacks",
+     "headers": [
+      "Kind",
+      "Typical motive",
+      "Example"
+     ],
+     "rows": [
+      [
+       "Amateur",
+       "Opportunity, small gain",
+       "Clerk edits own leave record"
+      ],
+      [
+       "Cracker (malicious hacker)",
+       "Challenge, fame",
+       "Defacing a website"
+      ],
+      [
+       "Career criminal",
+       "Money",
+       "Ransomware gangs, card fraud"
+      ],
+      [
+       "Terrorist or state actor",
+       "Politics, spying, disruption",
+       "Attacks on power grids"
+      ],
+      [
+       "Hacktivist",
+       "A political or social cause",
+       "Site offline in protest"
+      ],
+      [
+       "Malicious insider",
+       "Revenge, money",
+       "Fired employee deletes records"
+      ]
+     ],
+     "caption": "Pfleeger names the first four; the last two are common today.",
+     "notes": "~4 min. A computer criminal commits a crime with a computer as the target or the tool. An insider has legitimate access, such as an employee or contractor. Misconception: attackers are outsiders with rare genius skills. Many attacks use rented tools and start with insiders or stolen passwords. If you misjudge the attacker, you build the wrong defenses."
+    },
+    {
+     "type": "concept",
+     "title": "MOM: an attack needs all three",
+     "tag": "1.2 · Figure 1.3",
+     "points": [
+      "**Method**: skills, knowledge, tools",
+      "**Opportunity**: time and access",
+      "**Motive**: a reason to attack",
+      "Remove any one: the attack fails",
+      "Defenders can most easily remove **opportunity**"
+     ],
+     "mermaid": "flowchart TB\n  M[Method] --> X{All three?}\n  O[Opportunity] --> X\n  R[Motive] --> X\n  X -- yes --> A[Attack possible]\n  X -- no --> N[Attack fails]",
+     "notes": "~3 min. Ask: why is removing the opportunity more practical than removing the motive? (Motive is in the attacker's mind; opportunity depends on the defender's own system: access rights, unused accounts, monitoring.)"
+    },
+    {
+     "type": "activity",
+     "title": "Colonial Pipeline: find the M, the O and the M",
+     "mode": "pairs",
+     "minutes": 3,
+     "steps": [
+      "May 2021: US fuel company Colonial Pipeline shut its pipeline after ransomware and paid a ransom.",
+      "The attackers entered through an old VPN account protected only by a password.",
+      "Pairs: write the method, the opportunity and the motive.",
+      "What kind of criminal? Which of the three can the defender change?"
+     ],
+     "notes": "~3 min. Read the facts aloud (the chief executive told the US Senate about the VPN account). Give pairs 3 minutes, then show the next slide."
+    },
+    {
+     "type": "table",
+     "title": "MOM analysis of the Colonial Pipeline attack",
+     "tag": "1.2 · Worked example",
+     "headers": [
+      "Step",
+      "Answer"
+     ],
+     "rows": [
+      [
+       "1. Method",
+       "DarkSide ransomware + a stolen password"
+      ],
+      [
+       "2. Opportunity",
+       "Unused VPN account, no **two-factor login**"
+      ],
+      [
+       "3. Motive",
+       "Money"
+      ],
+      [
+       "4. Kind of criminal",
+       "Career criminals"
+      ],
+      [
+       "5. Defender can change",
+       "Only the opportunity: close old accounts, two-factor"
+      ]
+     ],
+     "reveal": true,
+     "notes": "~3 min. Before each row appears (about 35 s each), take one pair's answer. Method in full: ransomware from an organized group (DarkSide) plus a stolen password. Two-factor login is a second proof, such as a one-time code sent to a phone, in addition to the password. Nepal has seen the same pattern: in October 2017 attackers used NIC Asia Bank's SWIFT system to send money abroad [verify: check the details before quoting them as an exam fact]. Key idea of 1.2: every attack needs method, opportunity and motive; defenders can most easily remove the opportunity."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 2",
+     "question": "At Colonial Pipeline, which single change would most directly have removed the attackers' *opportunity*?",
+     "options": [
+      "Tougher laws against ransomware gangs",
+      "Disabling unused VPN accounts and requiring two-factor login",
+      "Paying the ransom faster",
+      "A stronger firewall around the pipeline control network"
+     ],
+     "answer": "B",
+     "explain": "The attackers came in through a valid VPN login. Closing old accounts and adding a second proof removes that access.",
+     "notes": "~5 min. Vote, quick pair discussion, vote again. A: aims at motive (deterrence), which the defender cannot control. C: recovery after the attack, not opportunity. D: ignores easiest penetration; a valid VPN login passes through a firewall."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "**Vulnerability** = weakness, **threat** = possible harm, **attack** = threat carried out, **control** = reduces a vulnerability",
+      "**C-I-A**: confidentiality, integrity, availability",
+      "**Easiest penetration**: attackers take the cheapest way in",
+      "Criminals: amateur to state actor, and insiders",
+      "**MOM**: method, opportunity, motive; remove the opportunity"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "In \"a strong-password rule on the portal\", is the rule a threat, a vulnerability or a control?",
+      "Give the M, the O and the M for a dismissed employee who deletes records."
+     ],
+     "answers": [
+      "A control: it reduces the vulnerability of weak passwords.",
+      "Method: knows the password and how to delete records. Opportunity: the account still worked after dismissal. Motive: revenge (a malicious insider)."
+     ],
+     "notes": "~4 min. Collect the slips. If many call the rule a threat, start Session 2 with the house example again."
+    }
+   ]
+  },
+  {
+   "title": "Methods of defense, elements of security",
+   "topics": "1.3, 1.4",
+   "objectives": [
+    "Name the five methods of defense and five kinds of control",
+    "Choose controls that raise the attacker's minimum effort",
+    "State the four conditions for effective controls",
+    "List the six components and use a hash to detect change"
+   ],
+   "notes": "Session 2 of 3. Today: what a defender can do, which controls really help (the weakest-link page), and what we protect. Open weakest-link.html before class.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Retrieval",
+     "questions": [
+      "\"A cyber café computer saves your Facebook password.\" Name the asset, the vulnerability and one control.",
+      "A lab assistant who knows the admin password is dismissed and deletes student records the next day. Which kind of criminal is this, and what is the M, the O and the M?",
+      "Why is \"remove the opportunity\" usually more practical for a defender than \"remove the motive\"?"
+     ],
+     "answers": [
+      "Asset: the account and password. Vulnerability: the shared browser saves it. Control: do not save passwords; log out; café resets browsers.",
+      "Malicious insider. Method: knows the password. Opportunity: it still worked after dismissal. Motive: revenge.",
+      "Motive is in the attacker's mind. Opportunity depends on the defender's own system, which the defender can change."
+     ],
+     "notes": "~5 min. From memory, then compare with a neighbour. Take answers from the room."
+    },
+    {
+     "type": "concept",
+     "title": "Five methods of defense",
+     "tag": "1.3 · Figure 1.4",
+     "points": [
+      "**Prevent**: block it, close the vulnerability",
+      "**Deter**: make it harder or riskier",
+      "**Deflect**: make another target more attractive",
+      "**Detect**: as it happens or later",
+      "**Recover**: from its effects"
+     ],
+     "mermaid": "flowchart TB\n  B[Before: deter, deflect] --> E[At entry: prevent]\n  E --> D[During and after: detect]\n  D --> R[After: recover]",
+     "notes": "~5 min. No system is perfectly safe, so what can a defender do? Walk down the time line in Figure 1.4. Q5 asks for this list (2 marks). A honeypot, a fake system that attracts attackers, is an example of deflect."
+    },
+    {
+     "type": "table",
+     "title": "Five kinds of control in a college",
+     "tag": "1.3 · Kinds of control",
+     "headers": [
+      "Kind",
+      "Example",
+      "Main method"
+     ],
+     "rows": [
+      [
+       "Encryption",
+       "HTTPS on the login page",
+       "Prevent"
+      ],
+      [
+       "Software",
+       "Lockout, `.exe` block, antivirus, alerts, logs",
+       "Prevent, deter; detect"
+      ],
+      [
+       "Hardware",
+       "One-time-code token; firewall appliance",
+       "Prevent"
+      ],
+      [
+       "Policies, procedures",
+       "Training, separation of duties, backup",
+       "Prevent; recover"
+      ],
+      [
+       "Physical",
+       "Card lock and CCTV on the server room",
+       "Deter, detect"
+      ]
+     ],
+     "notes": "~5 min. Read the rows in full: software = lockout, blocking .exe email attachments, antivirus, login alerts and logs; policies and procedures = phishing training, separation of duties, the daily backup routine. Encryption scrambles data so only key holders can read it. Software controls are program checks, OS access control, careful development. Lockout blocks an account after wrong guesses; logs record who did what. Separation of duties: no one approves their own change. Physical controls also include guards and off-site backups. Ask: which kind is cheapest? (Policies, but they work only if people follow them.)"
+    },
+    {
+     "type": "compare",
+     "title": "Deter or deflect?",
+     "tag": "1.3 · Common mix-up",
+     "left": {
+      "heading": "Deter",
+      "points": [
+       "Makes **this** target harder or riskier",
+       "A \"CCTV in use\" sign",
+       "Account lockout"
+      ]
+     },
+     "right": {
+      "heading": "Deflect",
+      "points": [
+       "Makes **another** target more attractive",
+       "A honeypot: a fake system",
+       "Fake admin page that alerts staff"
+      ]
+     },
+     "notes": "~2 min. The test: does the control push the attacker away from this target (deter) or pull them to a different one (deflect)? The fake admin page also detects, because it alerts staff when used."
+    },
+    {
+     "type": "activity",
+     "title": "Predict the attacker's path (weakest-link.html)",
+     "mode": "class",
+     "minutes": 10,
+     "steps": [
+      "Start with no controls: easiest path is the password, 2 hours.",
+      "Switch on **HTTPS on login** only. Predict the path, then check.",
+      "Add **Strong passwords + lockout**. Predict again, then check.",
+      "Switch on all six effort controls. Predict the path and the cost."
+     ],
+     "notes": "~10 min. Controls add hours: HTTPS +57 to Wi-Fi; strong passwords +38 to password; two-factor login +20 to password and +16 to phishing; phishing training +6 to phishing; monthly patching +44 to server; lock and CCTV +22 to server room. Answers: HTTPS only: Wi-Fi rises to 60 but the minimum is still 2, the password, so no real gain. Add strong passwords: password rises to 40; minimum now 4, phishing. All six: password 60, Wi-Fi 60, phishing 4 + 16 + 6 = 26, server 50, server room 30; minimum 26, phishing. The cost rose from 2 hours to 26, but people remain the weakest link."
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: forgetting two-factor login",
+     "mode": "pairs",
+     "minutes": 3,
+     "steps": [
+      "All controls **except** two-factor login. Password is 2 + 38 = 40 hours.",
+      "Find the effort for phishing, Wi-Fi, server and server room.",
+      "Which way does the attacker take, at what cost? Compare with 26."
+     ],
+     "notes": "~3 min. Pairs write their answer, then switch the control off on the page to check. Answer on the next slide."
+    },
+    {
+     "type": "table",
+     "title": "What the page showed",
+     "tag": "1.3 · Worked example",
+     "headers": [
+      "Controls on",
+      "Easiest path",
+      "Minimum effort"
+     ],
+     "rows": [
+      [
+       "None",
+       "Password",
+       "2 hours"
+      ],
+      [
+       "HTTPS only",
+       "Password",
+       "2 hours"
+      ],
+      [
+       "HTTPS + strong passwords",
+       "Phishing",
+       "4 hours"
+      ],
+      [
+       "All six effort controls",
+       "Phishing (4 + 16 + 6)",
+       "26 hours"
+      ],
+      [
+       "All but two-factor login",
+       "Phishing (4 + 6)",
+       "10 hours"
+      ],
+      [
+       "+ login alerts, offline backup",
+       "No change",
+       "+0 hours"
+      ]
+     ],
+     "highlight_rows": [
+      5
+     ],
+     "notes": "~2 min. Your turn answer: phishing 4 + 6 = 10, Wi-Fi 60, server 50, server room 30; minimum 10. One control that protects two entry points made a large difference. Then ask: why do alerts and backup add no hours? They detect and recover, after the attack (Figure 1.4); the page measures effort before the attack. They matter just as much: ransomware victims with offline backups recover."
+    },
+    {
+     "type": "table",
+     "title": "Four conditions for effective controls",
+     "tag": "1.3 · What makes controls effective",
+     "headers": [
+      "Condition",
+      "Meaning",
+      "In the college"
+     ],
+     "rows": [
+      [
+       "Awareness",
+       "Those who understand it support it",
+       "Know why lockout exists"
+      ],
+      [
+       "Likelihood of use",
+       "Efficient, easy, appropriate",
+       "Long-password rule → notes"
+      ],
+      [
+       "Overlapping controls",
+       "Defense in depth: one fails, one holds",
+       "Passwords + two-factor"
+      ],
+      [
+       "Periodic review",
+       "Threats, systems, people change",
+       "Check every term"
+      ]
+     ],
+     "notes": "~6 min. Awareness of the problem: staff who know why lockout exists do not share passwords. Likelihood of use: a rule demanding 30-character passwords makes staff write them on notes. Overlapping controls: strong passwords and two-factor login both guard the password path. Periodic review: check the portal's controls every term. Likelihood of use is Pfleeger's principle of effectiveness. Ask: which condition did the page just show? (Overlapping controls: two-factor login guards two paths, password and phishing.) Misconception: prevention is enough. The example still leaves a 26-hour path, so detect and recover too."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 3",
+     "question": "With all six effort controls on, the easiest path is phishing at 26 hours. The college can afford one more control. Which one raises the attacker's minimum cost?",
+     "options": [
+      "A second firewall in front of the web server",
+      "Stronger protection against phishing, such as blocking `.exe` attachments",
+      "A second lock on the server room",
+      "An offline backup"
+     ],
+     "answer": "B",
+     "explain": "Only phishing is at the minimum (26). The server (50) and server room (30) are already stronger; a backup acts after the attack.",
+     "notes": "~7 min. Vote, pairs discuss 2 min, vote again. A and C: strengthen paths that already cost 50 and 30 hours, so the minimum stays 26 (easiest penetration). D: a backup is valuable, but it is recover; it adds no effort before the attack (the page shows 0 hours)."
+    },
+    {
+     "type": "concept",
+     "title": "What we protect: six components",
+     "tag": "1.4 · Figure 1.5",
+     "points": [
+      "Pfleeger's main three: hardware, software, data",
+      "Whitman and Mattord add people, procedures, networks",
+      "Each must keep **C-I-A**",
+      "**Adequate protection**: only while it has value",
+      "A question paper: secret only until the exam starts"
+     ],
+     "mermaid": "mindmap\n  root((Information system))\n    Hardware\n    Software\n    Data\n    People\n    Procedures\n    Networks",
+     "split": 0.42,
+     "notes": "~4 min. Before locking a house, you list what is inside. The elements of computer security are the components to protect and the goals they must keep. Principle of adequate protection: an item needs protection only until it loses its value, and only to a degree that matches its value. Misconception: security is only about technology. A perfect server is useless if staff give the password to a caller."
+    },
+    {
+     "type": "code",
+     "title": "Integrity in practice: a SHA-256 fingerprint",
+     "tag": "1.4 · Code",
+     "code": "import hashlib\n\nstored  = b\"Roll 17, Information Security: 54/60\"\nchanged = b\"Roll 17, Information Security: 59/60\"   # one digit\n\n# SHA-256: a fixed 64-hex-digit fingerprint; show the first 16\nprint(hashlib.sha256(stored).hexdigest()[:16])\nprint(hashlib.sha256(changed).hexdigest()[:16])\nprint(\"unchanged\" if hashlib.sha256(stored).digest()\n      == hashlib.sha256(changed).digest()\n      else \"MODIFIED: integrity lost\")",
+     "highlight": [
+      4,
+      7,
+      8
+     ],
+     "callouts": [
+      "A **hash** turns any data into a short fingerprint",
+      "Only one digit differs: 54 vs 59",
+      "Predict before running: a little change, or complete?"
+     ],
+     "notes": "~4 min. Run it live. Before you run it, ask: 'One digit changes. Will the fingerprint change a little or completely?' Take a vote, then run. The output is on the next slide. Hash functions come back in Unit 2."
+    },
+    {
+     "type": "warning",
+     "title": "The hash detects; it does not prevent",
+     "tag": "1.4 · Common mistake",
+     "wrong": {
+      "text": "\"The hash **protects** the marks.\""
+     },
+     "right": {
+      "text": "It only **detects** the change, and only if the stored fingerprint is kept where the attacker cannot change it.",
+      "code": "87918190a6d59f63\n56031be30cde2b06\nMODIFIED: integrity lost"
+     },
+     "notes": "~2 min. One digit differs, yet the fingerprints look completely different. Keep the stored fingerprint printed, or on another server; otherwise the attacker simply computes a new one. Unit 2 shows keyed hashes and digital signatures that solve this. Key idea of 1.4: security protects six components so that they keep confidentiality, integrity and availability."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "Defense: **prevent, deter, deflect, detect, recover**",
+      "Controls: encryption, software, hardware, policies, physical",
+      "Raise the **minimum** effort: fix the weakest path first",
+      "Effective: awareness, likely use, overlap, periodic review",
+      "Six components keep C-I-A; a hash **detects** change"
+     ],
+     "notes": "~1 min. Read the points with the class."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Name the method of defense for a daily offline backup.",
+      "In one sentence, why did switching off two-factor login drop the attacker's cost from 26 to 10 hours?"
+     ],
+     "answers": [
+      "Recover.",
+      "Two-factor login added 16 hours to phishing (and 20 to the password path); without it phishing costs 4 + 6 = 10, the new minimum."
+     ],
+     "notes": "~4 min. Collect the slips. If many say 'prevent' for the backup, open Session 3 by redrawing Figure 1.4."
+    }
+   ]
+  },
+  {
+   "title": "Threats, information vs network security",
+   "topics": "1.5, 1.6",
+   "objectives": [
+    "Classify a threat as interception, interruption, modification or fabrication",
+    "Name the goal each class breaks, step by step",
+    "Distinguish information security from network security",
+    "Analyze a full case with the unit's vocabulary"
+   ],
+   "notes": "Session 3 of 3. Today: the four classes of threat, real incidents, the scope of information and network security, and the Pokhara cooperative case in groups of three.",
+   "slides": [
+    {
+     "type": "starter",
+     "tag": "Retrieval",
+     "questions": [
+      "Name the method of defense: (a) a \"CCTV in use\" sign; (b) a daily backup; (c) a fake admin page that alerts staff when used.",
+      "In the Python hash example, does the hash stop an attacker from changing the marks? What does it do instead?"
+     ],
+     "answers": [
+      "(a) Deter. (b) Recover. (c) Detect (and deflect: it draws the attacker to a fake target).",
+      "No. It detects the change: the stored fingerprint no longer matches. Only if the fingerprint is kept where the attacker cannot change it."
+     ],
+     "notes": "~5 min. From memory, then compare with a neighbour. Take answers from the room."
+    },
+    {
+     "type": "diagram",
+     "title": "Four classes of threat",
+     "tag": "1.5 · Figure 1.6",
+     "mermaid": "flowchart TB\n  subgraph I[Interception]\n    direction LR\n    S1[Source] --> D1[Destination]\n    S1 -. copy .-> X1[Intruder]\n  end\n  subgraph R[Interruption]\n    direction LR\n    S2[Source] -. cut .- D2[Destination]\n  end\n  subgraph M[Modification]\n    direction LR\n    S3[Source] --> X3[Intruder alters] --> D3[Destination]\n  end\n  subgraph F[Fabrication]\n    direction LR\n    X4[Intruder creates] --> D4[Destination]\n  end\n  I ~~~ R\n  M ~~~ F",
+     "caption": "Figure 1.6: Each class changes the normal flow from source to destination",
+     "notes": "~2 min. Each class is a change to the normal flow from source to destination: interception copies it off, interruption cuts it, modification alters it on the way, fabrication creates something new. Point at each box; definitions on the next slide."
+    },
+    {
+     "type": "table",
+     "title": "Four classes: what happens, what breaks",
+     "tag": "1.5 · Definitions",
+     "headers": [
+      "Class",
+      "What happens",
+      "Goal broken"
+     ],
+     "rows": [
+      [
+       "**Interception**",
+       "Unauthorized party gains access",
+       "Confidentiality"
+      ],
+      [
+       "**Interruption**",
+       "Asset lost, unavailable or unusable",
+       "Availability"
+      ],
+      [
+       "**Modification**",
+       "Unauthorized party changes it",
+       "Integrity"
+      ],
+      [
+       "**Fabrication**",
+       "Unauthorized party creates false objects",
+       "Integrity (authenticity)"
+      ]
+     ],
+     "notes": "~3 min. Examples: interception = copying files, wiretapping, sniffing passwords on open Wi-Fi; interruption = deleting a file, crashing a server, ransomware locking hospital files; modification = altering marks or a program; fabrication = fake transactions, forged messages, a fake 'bank' SMS. Authenticity means really from the claimed sender. Fabrication vs modification test: did this object exist before the attacker? If yes and it was changed, modification; if the attacker made it up, fabrication."
+    },
+    {
+     "type": "table",
+     "title": "Threats to know by name",
+     "tag": "1.5 · Definitions",
+     "headers": [
+      "Threat",
+      "What it is"
+     ],
+     "rows": [
+      [
+       "**Malware**",
+       "Software written to cause harm (Unit 3)"
+      ],
+      [
+       "**Ransomware**",
+       "Malware that locks data and demands payment"
+      ],
+      [
+       "**Phishing**",
+       "Fake message: reveal secrets or run malware"
+      ],
+      [
+       "**Denial of service (DoS)**",
+       "Floods a service so real users cannot use it"
+      ],
+      [
+       "**Supply-chain attack**",
+       "Harm via a trusted supplier's update or download"
+      ]
+     ],
+     "caption": "Also threats: human error, hardware failure, natural disasters.",
+     "notes": "~5 min. In full: ransomware encrypts or locks a victim's data and demands payment; phishing is a fake message (email, SMS, social media) that tricks a person into revealing secrets or running malware; a supply-chain attack compromises a trusted supplier, so the harm arrives through a normal update or download. Gorkha 2015 point: in an earthquake, a backup in the same building is lost with the original. Ask: where should the college keep its backup? (Another building, or offline.)"
+    },
+    {
+     "type": "table",
+     "title": "Classifying three real incidents",
+     "tag": "1.5 · Worked example",
+     "headers": [
+      "Incident",
+      "What happened",
+      "Class (goal)"
+     ],
+     "rows": [
+      [
+       "WannaCry (2017)",
+       "Ransomware worm, unpatched flaw",
+       "**Interruption** (A)"
+      ],
+      [
+       "SolarWinds (2020)",
+       "Code in signed update; data copied",
+       "**Modification** (I) → **interception** (C)"
+      ],
+      [
+       "xz utils (2024)",
+       "Library backdoor; slow SSH noticed",
+       "**Modification**, caught by **detection**"
+      ]
+     ],
+     "reveal": true,
+     "notes": "~4 min. Before each row appears, read the incident name and the story; let the class name the class first. A worm is malware that spreads by itself across a network. WannaCry's vulnerability was unpatched systems. SolarWinds: a digitally signed update is marked by the supplier so computers trust it (Unit 2); a supply-chain attack. xz utils: a contributor spent about two years winning a maintainer's trust, then hid a backdoor; an engineer noticed slightly slower SSH (secure remote login) logins and caught it before most Linux systems shipped it.",
+     "caption": "C = confidentiality, I = integrity, A = availability"
+    },
+    {
+     "type": "activity",
+     "title": "Your turn: classify two more",
+     "mode": "pairs",
+     "minutes": 3,
+     "steps": [
+      "A fake eSewa login page collects users' passwords. *The attacker creates a false object: fabrication. The passwords are then...*",
+      "A botnet (many infected computers, one attacker) floods a government website on results day."
+     ],
+     "notes": "~3 min. Pairs give the class of threat and the goal broken. Answers: (1) fabrication (the fake page); the passwords are then intercepted, breaking confidentiality. (2) Interruption (denial of service); availability is broken."
+    },
+    {
+     "type": "question",
+     "tag": "ConcepTest 4",
+     "question": "On its way to the bank, an attacker changes the account number inside a payment request, and the bank processes it. Class of threat?",
+     "options": [
+      "Interception",
+      "Modification",
+      "Fabrication",
+      "Interruption"
+     ],
+     "answer": "B",
+     "explain": "The request existed before the attacker and was changed: modification, breaking integrity.",
+     "notes": "~4 min. Vote, quick pair discussion, vote again. A: 'in transit' makes students think of interception; reading alone would be interception, but here the data is changed. C: confuses changing an existing object with creating a new false one. D: the payment did go through, so nothing was made unavailable."
+    },
+    {
+     "type": "warning",
+     "title": "One incident, one class?",
+     "tag": "1.5 · Common mistake",
+     "wrong": {
+      "text": "\"One incident belongs to exactly **one** class.\""
+     },
+     "right": {
+      "text": "Real attacks chain them: phishing (**fabrication**) steals a password (**interception**), used to change a payee (**modification**). Classify each **step**."
+     },
+     "notes": "~1 min. Key idea of 1.5: every threat is interception, interruption, modification or fabrication, and each breaks confidentiality, availability or integrity."
+    },
+    {
+     "type": "concept",
+     "title": "Information security contains network security",
+     "tag": "1.6 · Figure 1.7",
+     "points": [
+      "**Information security**: information in any form and state, with its systems, people, procedures",
+      "**Network security**: the network, its devices, links and traffic",
+      "A customer list leaks from a printout left on a bus"
+     ],
+     "mermaid": "flowchart TB\n  subgraph IS[Information security]\n    NS[Network security]\n    CS[Computer and OS security]\n    PS[Physical security]\n    PP[People, policy and law]\n  end",
+     "notes": "~3 min. Hook: a company encrypts all its network traffic, yet its customer list leaks when an employee leaves a printout on a bus. Ask: which kind of failure? (Information security, not network security.) Forms: digital, printed, spoken; states: stored, processed, moving. Both aim at C-I-A."
+    },
+    {
+     "type": "table",
+     "title": "Information security vs network security",
+     "tag": "1.6 · Comparison",
+     "headers": [
+      "Criterion",
+      "Information security",
+      "Network security"
+     ],
+     "rows": [
+      [
+       "Scope",
+       "All information, in every form",
+       "Networks and data in transit"
+      ],
+      [
+       "Threats",
+       "Insider leaks, lost papers, phishing, disasters",
+       "Sniffing, spoofing, DoS, intrusion"
+      ],
+      [
+       "Controls",
+       "Policies, training, access control, backups",
+       "Firewalls, IDS, VPNs, TLS, segmentation"
+      ],
+      [
+       "In this course",
+       "Units 1-4, 6, 7",
+       "Unit 5"
+      ]
+     ],
+     "notes": "~3 min. Information-security controls also include encryption. Spoofing: faking the sender's address. IDS: intrusion detection systems watch traffic for signs of attack (Unit 5). TLS is the encryption behind HTTPS. Segmentation: splitting a network into separate parts. Misconception: they mean the same thing. A secure network does not protect a laptop left in a taxi."
+    },
+    {
+     "type": "table",
+     "title": "Network or information security only? Vote",
+     "tag": "1.6 · Worked example",
+     "headers": [
+      "Control",
+      "Belongs to"
+     ],
+     "rows": [
+      [
+       "Firewall blocks port 3389 (Remote Desktop)",
+       "**Network** (and so information)"
+      ],
+      [
+       "Shredding old printed salary sheets",
+       "**Information** only"
+      ],
+      [
+       "HTTPS on the college website",
+       "**Network** (and so information)"
+      ],
+      [
+       "Background checks before hiring a DBA",
+       "**Information** only"
+      ]
+     ],
+     "reveal": true,
+     "notes": "~5 min. Read each control in full (the firewall blocks port 3389 from the internet; the DBA is a database administrator) before its answer appears; the class votes 'network' or 'information only'. Reasons: the firewall filters traffic; shredding is paper, no network; HTTPS protects data in transit; background checks are about people. Sticking point: students answer 'both' every time. Network security sits inside information security (Figure 1.7), so the real question is whether a network is involved at all. Key idea of 1.6: information security protects information everywhere; network security protects the network and the data moving across it."
+    },
+    {
+     "type": "bigidea",
+     "title": "Case: the Pokhara cooperative",
+     "tag": "In-class activity · Q12",
+     "statement": "A Pokhara cooperative keeps all member records on one server. A staff member runs the attachment of an email titled **\"Updated loan rules from the regulator\"**.",
+     "sub": "That night ransomware encrypts the server, including the only backup: a second disk in the **same** server.",
+     "notes": "~2 min. Read the case aloud. Form groups of three. Each group copies a five-row grid (next slide)."
+    },
+    {
+     "type": "activity",
+     "title": "Analyze the case in threes",
+     "mode": "groups",
+     "minutes": 15,
+     "steps": [
+      "Copy a five-row grid: vocabulary · MOM and kind of criminal · threat classes and goals · controls by method of defense · network or information security?",
+      "Fill the grid (8 min): at least one control per method, labelled by kind of control",
+      "Three groups each report one row (5 min); others add only what is missing",
+      "Listen to the judgment line (2 min)"
+     ],
+     "notes": "~15 min. 8 min filling, 5 min reports (others add only what is missing), 2 min judgment. Expected output: vulnerabilities = an untrained user, attachments run freely, the backup in the same server. Career criminals, motive money. Fabrication (the fake regulator email, authenticity) then interruption (availability). Controls: training and attachment blocking (prevent), a reporting policy (deter), antivirus and alerts (detect), an offline or off-site backup (recover). Judgment line: mainly an information-security failure. The network was not broken into from outside; the attack used a person, a weak procedure (backup in the same server) and a missing policy. A firewall would not have stopped an email the staff member chose to open."
+    },
+    {
+     "type": "summary",
+     "points": [
+      "**Interception** → C, **interruption** → A, **modification** → I",
+      "**Fabrication** → integrity in the sense of authenticity",
+      "Real attacks chain classes: classify each step",
+      "Network security is **one part** of information security",
+      "Ask: is a network involved at all?"
+     ],
+     "notes": "~1 min. Read the points with the class. Tutorial this week: practice questions Q7 to Q10."
+    },
+    {
+     "type": "exit",
+     "questions": [
+      "Class and goal broken: a fake bank SMS asking for a PIN.",
+      "Is shredding old salary printouts network security or information security? Why?"
+     ],
+     "answers": [
+      "Fabrication (a false message; integrity, authenticity), aimed at interception of the PIN (confidentiality).",
+      "Information security only: the salaries are on paper, and no network is involved."
+     ],
+     "notes": "~4 min. Collect the slips."
+    }
+   ]
+  }
+ ]
+}

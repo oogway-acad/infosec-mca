@@ -1,0 +1,31 @@
+{
+ "score": 7,
+ "verdict": "FAIL",
+ "rescore": 9,
+ "issues": [
+  {"severity": "major", "where": "Session 3, slides after Figure 1.6; fill-in Session 3 item 1",
+   "problem": "No slide gives the definitions of interception, interruption, modification and fabrication (they were only in the speaker notes). So the fill-in blanks 'unauthorized change' and 'false objects created' had no answer on the slides.",
+   "fix": "Added a table slide 'Four classes: what happens, what breaks' (class | what happens | goal broken, taken from the 1.5 definition and table). Moved the examples into its notes. Retimed the diagram to 2 min and the new table to 3 min, so the 5-15 block still totals 10. Reworded the fill-in Meaning column to match the slide ('unauthorized party {{changes}} it', '{{creates false objects}}').",
+   "fixed": true},
+  {"severity": "major", "where": "Tables: C-I-A, kinds of criminal, Colonial MOM, kinds of control, four conditions, threats by name, incidents, info vs network, vote table",
+   "problem": "Long cells made the builder's width check drop these tables to 14-17pt, so each table filled only the top third of its slide. Colonial MOM, kinds of control and info vs network were at 14pt, the projector minimum.",
+   "fix": "Shortened the cell text and kept the full wording in the speaker notes. Split the Colonial table's step 4 into 'kind of criminal' and 'defender can change' (5 reveal rows, now 3 min, about 35 s per row), and cut the pair activity to 3 min, which matches its own notes ('give pairs 3 minutes'). Most tables are now 18-24pt. Info vs network security is about 15pt.",
+   "fixed": true},
+  {"severity": "minor", "where": "Session 2, 'What we protect: six components' (Figure 1.5)",
+   "problem": "A wide LR diagram beside text was shrunk to tiny boxes.",
+   "fix": "Redrew the same six components as a mindmap, which fills the side panel at a readable size.",
+   "fixed": true},
+  {"severity": "minor", "where": "Session 1 starter Q2-Q3; Session 2 starter Q2-Q3",
+   "problem": "Shortened versions of the notes' check questions, but the guide asks for them word for word.",
+   "fix": "Restored the exact wording. It fits without shrinking.",
+   "fixed": true},
+  {"severity": "minor", "where": "Session 3, 'Analyze the case in threes' activity",
+   "problem": "The steps mixed the grid's row names with instructions (step 3 was 'Network or information security? Fill the grid (8 min)'), so the steps were hard to follow.",
+   "fix": "Rewrote it as the guide's four steps: copy the five-row grid, fill it (8 min, one control per method, labelled by kind), report (5 min), judgment (2 min).",
+   "fixed": true},
+  {"severity": "minor", "where": "Summary sheet",
+   "problem": "The 'Algorithms and code at a glance' section is titled 'Classifications at a glance'. The unit has no algorithms, the hash code is covered in one bullet, and there is no complexity section (none applies).",
+   "fix": "Left as is: a sensible adaptation for a non-algorithmic unit. It is within 2 pages and adds no new content.",
+   "fixed": false}
+ ]
+}
