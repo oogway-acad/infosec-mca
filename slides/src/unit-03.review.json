@@ -1,0 +1,69 @@
+{
+  "score": 9,
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "where": "Slide 4, session 1 starter Q2",
+      "problem": "Not word for word with the notes' 'Before you start' Q2: 'a program bug' shortened to 'a bug'.",
+      "fix": "Restore 'a program bug'.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Slide 23, greet.c code slide",
+      "problem": "Long inline comments made the 9-line program render in a small code font.",
+      "fix": "Shorten the two comments to '/* 7 letters + '\\0' */' and '/* no size check */' (the code is unchanged).",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Slide 34, 'Your turn: a 64-bit stack frame'",
+      "problem": "The whole task was one 50-word paragraph: a wall of text.",
+      "fix": "Split the task into 5 short steps.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Slide 133, 'Strength is the attacker's work'",
+      "problem": "The four formulas wrapped mid-formula ('T(avg)' / '= N / 2R' on separate lines).",
+      "fix": "Put N and H on line 1 and the two T formulas on line 2.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Slide 179, municipality activity",
+      "problem": "The badge said 15 min but the steps (think 3 + group 9 + share 5) and the guide give 17 min.",
+      "fix": "Set minutes to 17. The speaker notes already say the last 2 minutes run onto the next slide, so the ~N total stays 60.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Slide 180, Q14 expected-output caption",
+      "problem": "The caption ranks (d) and (c) highest. The notes' model answer fixes (a) first because it is already being used, then (d). The teacher would see two different orders.",
+      "fix": "Change the caption so both views fit: (a) is in use, so fix it first; (d) limits every other flaw; (c)'s hashes are already stolen, so reset now.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Slide 59, signature code",
+      "problem": "The slide builds `variant` with virus.replace(...) instead of the notes' literal byte string. The output is the same.",
+      "fix": "Tried the notes' literal line, but the builder then flagged FIT (needs 13pt, minimum 14pt). Kept the equivalent replace() line: it gives the same output, is verified, and needs a narrower line.",
+      "fixed": false
+    },
+    {
+      "severity": "minor",
+      "where": "Fill-in session 5, item 4",
+      "problem": "The blank 'code {{inspection}}' was ambiguous: the slide notes also accept penetration testing.",
+      "fix": "Reword as 'A reviewer in a code {{inspection}} sees the fee app never checks the amount; the static tool cannot.'",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Fill-in session 10, item 6",
+      "problem": "Awkward wording: 'SELinux enforces {{type}} enforcement'.",
+      "fix": "Change to 'SELinux uses {{type}} enforcement'.",
+      "fixed": true
+    }
+  ]
+}

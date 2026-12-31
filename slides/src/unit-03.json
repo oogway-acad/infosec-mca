@@ -1,0 +1,2519 @@
+{
+  "unit": 3,
+  "notes": "Unit 3: Program Security. 10 sessions of 60 minutes. Sessions 1-5: how programs fail (secure programs, buffer overflow, incomplete mediation and TOCTTOU, malware, targeted code, controls). Sessions 6-8: OS protection (memory, files, authentication). Sessions 9-10: the trusted OS (policies, models, design, assurance, real systems). Labs: Lab 5 (flaw-finding tools) after session 5; Lab 4 (authentication) after session 8.",
+  "map_notes": "Show the plan. Unit 1 named vulnerabilities and controls; Unit 2 gave the cryptography. This unit asks how programs fail, how the OS protects memory, files and users, and how we can trust the OS.",
+  "sessions": [
+    {
+      "title": "Secure programs",
+      "topics": "3.1",
+      "objectives": [
+        "Define a secure program and a program security flaw",
+        "Tell a human error, a fault and a failure apart",
+        "Explain why penetrate-and-patch is not enough",
+        "Name Landwehr's six kinds of inadvertent flaw"
+      ],
+      "notes": "Session 1 of 10 (60 min). Today: what a secure program is, the IEEE words error, fault and failure, why quick patches fail, and Landwehr's kinds of flaw. The fee-app story runs through the whole session.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Before you start",
+          "questions": [
+            "Why does a system store the *hash* of a password rather than the password itself? (Unit 2)",
+            "By the principle of easiest penetration, why is a program bug in a small helper module as dangerous as one in the login module? (Unit 1)",
+            "A C array is declared `char name[8];`. What is the longest string it can safely hold, and why?"
+          ],
+          "answers": [
+            "A stolen file gives only hashes. A hash is one-way, so the attacker must guess; login still works by hashing the typed password.",
+            "The attacker uses any way in. A helper in the same program gives the same access, and it is probably checked less.",
+            "Seven characters: the ending zero byte `'\\0'` needs the eighth place."
+          ],
+          "notes": "~5 min. Alone on paper, then compare with a neighbour. Take answers from the room. Q3 matters most: the zero byte comes back in session 2."
+        },
+        {
+          "type": "bigidea",
+          "title": "Attacks that went around the cryptography",
+          "tag": "The big picture",
+          "statement": "**Heartbleed** (2014): one unchecked length field let attackers read OpenSSL server memory, including private keys. **Mirai** (2016): cameras with factory passwords flooded Dyn's DNS.",
+          "sub": "Neither broke Unit 2's cryptography. Both went *around* it, through programs.",
+          "notes": "~4 min. Hook. Ask: what did these two attacks have in common? (A program did something its authors never intended; no cipher was broken.) Most serious attacks end with a program misbehaving."
+        },
+        {
+          "type": "diagram",
+          "title": "The map of Unit 3",
+          "tag": "Figure 3.1",
+          "mermaid": "mindmap\n  root((Program security))\n    Program flaws\n      Nonmalicious errors\n      Malicious code\n      Targeted code\n      Controls\n    OS protection\n      Memory\n      Files\n      Authentication\n    Trusted OS\n      Policies and models\n      Design\n      Assurance",
+          "caption": "Figure 3.1: how programs fail, how the OS protects, and how we trust the OS.",
+          "notes": "~3 min. Two questions for the unit: how do programs fail, by accident or by design? And how does the operating system (OS) protect memory, files and users, and how can we trust it? Sessions 1-5 are program flaws, 6-8 OS protection, 9-10 the trusted OS."
+        },
+        {
+          "type": "bigidea",
+          "title": "A secure program does nothing more",
+          "tag": "3.1 · Definition",
+          "statement": "A **secure program** does what it is supposed to do and **nothing more**. A **program security flaw** is inappropriate behavior caused by a program vulnerability.",
+          "sub": "The fee app passed every test. Then a student paid Rs 10 for a Rs 45,000 fee by editing one number in the web address.",
+          "notes": "~3 min. Tell the fee-app story first, then show the definition. Ask: was the program 'correct'? It did everything it was tested for. It also did something nobody tested for. That 'more' is the security flaw."
+        },
+        {
+          "type": "concept",
+          "title": "Error, fault, failure",
+          "tag": "3.1 · Figure 3.2",
+          "points": [
+            "**Human error**: a person's mistake in design or code",
+            "**Fault**: the wrong step in the program (developer's view)",
+            "**Failure**: wrong behavior when run (user's view)",
+            "Some faults never cause a failure"
+          ],
+          "mermaid": "flowchart TB\n  E[Human error] --> F[Fault in code]\n  F -- when executed --> X[Failure seen by user]\n  F -. may stay hidden .-> H[No failure yet]",
+          "notes": "~4 min. Pfleeger uses the IEEE vocabulary. Calculator example from the 3.1 check: a routine divides by the wrong variable (fault); 10 ÷ 2 shows 4 (failure). If nobody ever divides, the fault is there but causes no failure."
+        },
+        {
+          "type": "table",
+          "title": "Penetrate and patch: three problems",
+          "tag": "3.1 · Penetrate and patch",
+          "headers": [
+            "Problem",
+            "Why it matters"
+          ],
+          "rows": [
+            [
+              "Pressure to fix one failure quickly",
+              "Fixes the symptom, not the cause; other faults remain"
+            ],
+            [
+              "Narrow focus",
+              "The same cause may exist elsewhere in the program"
+            ],
+            [
+              "Side effects",
+              "A patch can add new faults in code that relied on old behavior"
+            ]
+          ],
+          "lead": "Tiger teams break in; developers patch each fault they find",
+          "notes": "~4 min. Early security teams invited 'tiger teams' to break in, then patched each fault. It is still common. Ask: why might a quick patch make a program less secure? (It fixes one symptom and can introduce new faults.)"
+        },
+        {
+          "type": "table",
+          "title": "Landwehr: six kinds of inadvertent flaw",
+          "tag": "3.1 · Kinds of flaws",
+          "headers": [
+            "Inadvertent flaw",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Validation error",
+              "Accepting a fee amount without checking it"
+            ],
+            [
+              "Domain error",
+              "Reading data outside the area it should use"
+            ],
+            [
+              "Serialization and aliasing",
+              "Two processes change one file in an unsafe order (TOCTTOU)"
+            ],
+            [
+              "Inadequate identification and authentication",
+              "Trusting a user ID sent by the browser"
+            ],
+            [
+              "Boundary condition violation",
+              "Writing past the end of an array (buffer overflow)"
+            ],
+            [
+              "Other exploitable logic errors",
+              "Rounding money in the attacker's favor"
+            ]
+          ],
+          "caption": "Intentional flaws (malicious or deliberate) are the other half: sessions 3-4.",
+          "notes": "~4 min. Landwehr and colleagues, quoted by Pfleeger, divide flaws into intentional and inadvertent. Point out that TOCTTOU and buffer overflow come in session 2-3, and the fee app is a validation error."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: error, fault or failure in the fee app?",
+          "tag": "3.1 · Example",
+          "mode": "pairs",
+          "minutes": 8,
+          "steps": [
+            "Name the developer's **human error**.",
+            "Name the **fault** in the program.",
+            "Name the **failure** the student sees.",
+            "Which **flaw type** is it? What is the real fix?"
+          ],
+          "notes": "~8 min. Pairs, 6 min, then take answers. Keep the answer slide hidden until pairs have named the flaw type (step 4). Expected: see the next slide. Push on the fix: refunding one student is not a fix; removing the fault is."
+        },
+        {
+          "type": "table",
+          "title": "Check: the fee app",
+          "tag": "3.1 · Example",
+          "headers": [
+            "Step",
+            "In the fee app"
+          ],
+          "rows": [
+            [
+              "Human error",
+              "Developer assumed the browser always sends the correct fee"
+            ],
+            [
+              "Fault",
+              "Uses `amount` from the request without checking the fee table"
+            ],
+            [
+              "Failure",
+              "The receipt says \"Paid in full\" for Rs 10"
+            ],
+            [
+              "Flaw type",
+              "Inadvertent **validation error** (incomplete mediation, 3.2)"
+            ]
+          ],
+          "reveal": true,
+          "caption": "Fix: remove the fault (recompute the fee on the server), not only refund one student.",
+          "notes": "~2 min. Reveal one row at a time and compare with the pairs' answers."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: 3.1 check",
+          "tag": "3.1 · Check",
+          "mode": "individual",
+          "minutes": 10,
+          "steps": [
+            "Fault vs failure: explain with a **calculator app**.",
+            "Why can a quick patch make a program **less** secure?",
+            "Changing `roll=17` to `roll=18` shows another student's marks. Which **Landwehr category**?"
+          ],
+          "notes": "~10 min. Alone 6 min, then compare with a neighbour and take answers. Q1: the fault is wrong code (divides by the wrong variable); the failure is the wrong result the user sees (10 ÷ 2 shows 4). Q2: it fixes the symptom, not the cause; side effects add new faults. Q3: inadequate identification and authentication (trusts an identity from the browser); also a validation error, since the request is not checked against the logged-in user."
+        },
+        {
+          "type": "warning",
+          "title": "Passing all tests does not mean secure",
+          "tag": "3.1 · Common mistake",
+          "wrong": {
+            "text": "\"The program passed all its tests, so it is **secure**.\""
+          },
+          "right": {
+            "text": "Tests show it does what testers **expected**. Security asks: can it do something **unexpected**? Testing shows faults are present, never that they are absent."
+          },
+          "notes": "~7 min. Before showing the right side, ask the class: give one input nobody would test on the fee app. Collect several (an amount of 10, a negative amount, a letter instead of a number, a very long amount, another student's roll number). Each one is a test the developers never wrote."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Secure program: what it should, **nothing more**",
+            "Human error → **fault** → **failure**",
+            "Quick patches fix symptoms, not causes",
+            "Landwehr: six kinds of inadvertent flaw",
+            "Tests cannot prove the absence of faults"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Define fault and failure.",
+            "Why is a quick patch risky?"
+          ],
+          "answers": [
+            "Fault: an incorrect step, command or data definition in the program. Failure: behavior different from what is required, seen when the fault runs.",
+            "It fixes the symptom, not the cause, so other faults remain; it can also add new faults through side effects."
+          ],
+          "notes": "~5 min. Collect the slips. Read a few at the start of session 2."
+        }
+      ]
+    },
+    {
+      "title": "Buffer overflow",
+      "topics": "3.2",
+      "objectives": [
+        "Explain how a buffer overflow overwrites the return address",
+        "Trace an overflow byte by byte, counting the zero byte",
+        "Name buffer-overflow defenses and the limit of each"
+      ],
+      "notes": "Session 2 of 10 (60 min). Today: the most famous program flaw. We count bytes by hand, so give each student a strip of 8 squares plus a ninth square marked \\0 (see Common sticking points).",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.1",
+          "questions": [
+            "What is the difference between an error, a fault and a failure?",
+            "Name one Landwehr category of inadvertent flaw and give an example."
+          ],
+          "answers": [
+            "Error: a person's mistake. Fault: the wrong step it puts in the program. Failure: the wrong behavior seen when the fault runs.",
+            "For example: boundary condition violation, writing past the end of an array; validation error, accepting a fee without checking it."
+          ],
+          "notes": "~5 min. Alone, then compare. Accept any of the six categories with a sensible example."
+        },
+        {
+          "type": "concept",
+          "title": "A buffer overflow reaches the return address",
+          "tag": "3.2 · Figure 3.3",
+          "points": [
+            "**Buffer**: fixed-size memory, such as an array",
+            "**Overflow**: extra bytes overwrite memory next to it",
+            "Stack frame: `name[8]`, then the **return address**",
+            "Overwrite it: the function \"returns\" where the attacker points"
+          ],
+          "mermaid": "flowchart TB\n  C[Caller's data] --- R[Return address: 4 bytes]\n  R --- N[name: 8 bytes]\n  N -. overflow writes upward .-> R",
+          "notes": "~4 min. The danger depends on what lies next to the buffer. Each C function call gets a stack frame: its local variables and, just above them, the return address, where execution continues when the function ends. Overflowing name can replace it: a crash, or a jump to the attacker's code."
+        },
+        {
+          "type": "code",
+          "title": "greet.c: strcpy never checks the size",
+          "tag": "3.2 · Buffer overflow",
+          "code": "#include <stdio.h>\n#include <string.h>\n\nint main(int argc, char *argv[]) {\n    char name[8];           /* 7 letters + '\\0' */\n    strcpy(name, argv[1]);  /* no size check */\n    printf(\"Hello, %s\\n\", name);\n    return 0;\n}",
+          "highlight": [
+            5,
+            6
+          ],
+          "callouts": [
+            "`name` holds 7 letters + `'\\0'`",
+            "`strcpy` copies until it meets `'\\0'`",
+            "It never asks how big `name` is"
+          ],
+          "notes": "~4 min. Read the program with the class. Ask: what decides how many bytes strcpy writes? (The input, not the size of name.)"
+        },
+        {
+          "type": "code",
+          "title": "Two builds, two kinds of damage",
+          "tag": "3.2 · gcc 13.3, Ubuntu 24.04",
+          "code": "$ gcc -o greet greet.c\n$ ./greet Sita\nHello, Sita\n$ ./greet AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nHello, AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n*** stack smashing detected ***: terminated\nAborted (core dumped)\n$ gcc -fno-stack-protector -o greet2 greet.c\n$ ./greet2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nHello, AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nSegmentation fault (core dumped)",
+          "highlight": [
+            6,
+            11
+          ],
+          "callouts": [
+            "Line 6: **stack canary** noticed the damage",
+            "Line 11: no canary, jumped to nonsense",
+            "Chosen bytes: a jump to attacker code"
+          ],
+          "notes": "~4 min. The first build has a stack canary (defenses at the end of today), so the program stopped itself. The second build has none, so it returned to a nonsense address and crashed. With carefully chosen bytes, an attacker gets a jump to code of their choice instead."
+        },
+        {
+          "type": "code",
+          "title": "A Python model of the stack frame",
+          "tag": "3.2 · Python model",
+          "code": "RET = bytes.fromhex(\"3a114000\")  # 0x0040113a, low byte first\n\ndef call_greet(text, check_length=False):\n    frame = bytearray(8) + bytearray(RET)  # name[8], ret addr\n    data = text.encode() + b\"\\0\"           # add zero byte\n    if check_length and len(data) > 8:\n        return (f\"{text!r}: rejected, \"\n                f\"{len(data)} bytes do not fit in 8\")\n    frame[0:len(data)] = data              # like strcpy\n    ret = int.from_bytes(frame[8:12], \"little\")\n    verdict = \"normal\" if frame[8:12] == RET else \"HIJACKED\"\n    return f\"{text!r}: returns to {ret:#010x} ({verdict})\"\n\nfor name in [\"Sita\", \"Kathmandu\", \"AAAAAAAAAAAA\"]:\n    print(call_greet(name))\nprint(call_greet(\"Kathmandu\", check_length=True))",
+          "highlight": [
+            4,
+            5,
+            9
+          ],
+          "callouts": [
+            "'Sita': returns to 0x0040113a (normal)",
+            "'Kathmandu': 0x00400075 (HIJACKED)",
+            "'AAAAAAAAAAAA': 0x41414141",
+            "checked: 10 bytes do not fit in 8"
+          ],
+          "notes": "~3 min. The model copies a string into an 8-byte name followed by a 4-byte return address. On x86 the address 0x0040113a is stored lowest byte first: 3a 11 40 00. Line 5 adds the zero byte; line 9 copies with no size check, like strcpy. Run it, then trace Kathmandu by hand on the next slide."
+        },
+        {
+          "type": "table",
+          "title": "Tracing the Kathmandu overflow",
+          "tag": "3.2 · Worked example",
+          "headers": [
+            "Bytes",
+            "Written",
+            "Lands in",
+            "Effect"
+          ],
+          "rows": [
+            [
+              "0-7",
+              "K a t h m a n d",
+              "`name`",
+              "Fills it exactly"
+            ],
+            [
+              "8",
+              "`75` (u)",
+              "return byte 0",
+              "`3a` → `75`"
+            ],
+            [
+              "9",
+              "`00` (zero byte)",
+              "return byte 1",
+              "`11` → `00`"
+            ],
+            [
+              "10-11",
+              "nothing",
+              "return bytes 2-3",
+              "Still `40 00`"
+            ],
+            [
+              "Result",
+              "`75 00 40 00`",
+              "low byte first",
+              "Returns to `0x00400075`"
+            ]
+          ],
+          "reveal": true,
+          "lead": "\"Kathmandu\" = 9 letters + zero byte = 10 bytes",
+          "notes": "~7 min. Do this on the board with the byte strip. Before each row, ask: where does the next byte go? Row 3 is the one students miss: the zero byte is written too. Lesson: a 9-letter town name, typed by an honest user, already corrupts control flow. Even an 8-letter name overflows, because its zero byte is the ninth byte."
+        },
+        {
+          "type": "activity",
+          "title": "Interactive: buffer overflow",
+          "tag": "3.2 · buffer-overflow.html",
+          "mode": "class",
+          "minutes": 13,
+          "steps": [
+            "Canary **off**, type `Kathmandu`.",
+            "**Predict** the four return-address bytes, then press **Copy all**.",
+            "Canary **on**: predict for `Lalitpur`, then `Kathmandu`; press **Step**.",
+            "Finish with **checked copy: reject if too long**."
+          ],
+          "notes": "~13 min. Project the page; the class predicts aloud before each press. Expected: 75 00 40 00. With the canary on, Lalitpur's zero byte lands on the canary's first byte, which is already zero, so a lone string terminator does not trip it: no abort. Kathmandu writes u (75) over the canary: abort. The checked copy rejects Kathmandu: 10 bytes do not fit in 8."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 1",
+          "question": "In the Python model, `name[8]` is followed by the return address bytes `3a 11 40 00`. A user types `Lalitpur` (8 letters). What happens?",
+          "options": [
+            "It fits exactly; the return address is unchanged",
+            "strcpy rejects it, because it is too long",
+            "The zero byte overwrites `3a`; the function returns to 0x00401100",
+            "The program crashes inside strcpy"
+          ],
+          "answer": "C",
+          "explain": "8 letters + the zero byte = 9 bytes. Byte 8 is `00`, so the address becomes `00 11 40 00` = 0x00401100.",
+          "notes": "~8 min. Vote, pairs discuss 2 min, vote again. A: students forget the ending zero byte. B: they think strcpy checks the size. D: they think the damage shows at copy time, not at return."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: a 64-bit stack frame",
+          "tag": "3.2 · Try it",
+          "mode": "individual",
+          "minutes": 6,
+          "notes": "~6 min. Alone, then compare. Walk round and check that students count the zero byte.",
+          "steps": [
+            "A buffer `char buf[16]`, then an **8-byte** frame pointer, then an **8-byte** return address.",
+            "A user types **30 letters**: strcpy writes 31 bytes (0-30).",
+            "Which bytes land in the frame pointer? In the return address?",
+            "How many return-address bytes change?",
+            "Smallest number of letters that changes the first return-address byte?"
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Check: the 64-bit frame",
+          "tag": "3.2 · Try it",
+          "headers": [
+            "Bytes",
+            "Land in"
+          ],
+          "rows": [
+            [
+              "0-15",
+              "`buf`"
+            ],
+            [
+              "16-23",
+              "Saved frame pointer"
+            ],
+            [
+              "24-30",
+              "Return address: **7** of its 8 bytes"
+            ]
+          ],
+          "caption": "First return-address byte is byte 24: **24 letters** (the zero byte lands on it).",
+          "notes": "~1 min. 24 letters + the zero byte = 25 bytes, numbered 0-24, so byte 24 is written."
+        },
+        {
+          "type": "table",
+          "title": "Defenses against buffer overflow",
+          "tag": "3.2 · Homework",
+          "headers": [
+            "Defense",
+            "What it does",
+            "Limit"
+          ],
+          "rows": [
+            [
+              "Bounds checking",
+              "Check length before copying",
+              "One missed check is enough"
+            ],
+            [
+              "Memory-safe languages",
+              "Python, Java, C#, Rust check bounds",
+              "Much C and C++ remains"
+            ],
+            [
+              "Stack canary",
+              "Secret value checked before return",
+              "Detects; other variables still overwritten"
+            ],
+            [
+              "Non-executable stack (NX)",
+              "Hardware refuses to run stack code",
+              "Attackers reuse existing code"
+            ],
+            [
+              "ASLR",
+              "Random addresses each run",
+              "One leaked address can defeat it"
+            ]
+          ],
+          "notes": "~1 min. Set this table for homework: learn each defense with its limit. The canary detects; bounds checks and safe languages prevent."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Count bytes, not letters: **+1 zero byte**",
+            "Overflow can replace the **return address**",
+            "Address stored **lowest byte first** on x86",
+            "Canary detects; bounds checks prevent"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "How many bytes does strcpy write for a 6-letter name?",
+            "Name one defense that detects an overflow and one that prevents it."
+          ],
+          "answers": [
+            "7: six letters plus the ending zero byte.",
+            "Detects: stack canary. Prevents: bounds checking, or a memory-safe language."
+          ],
+          "notes": "~3 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "Incomplete mediation, TOCTTOU, malware kinds",
+      "topics": "3.2, 3.3",
+      "objectives": [
+        "Explain incomplete mediation with the web-shop example",
+        "Explain a TOCTTOU race and its fix",
+        "Define the main kinds of malicious code",
+        "Describe how a virus attaches and where it hides"
+      ],
+      "notes": "Session 3 of 10 (60 min). Today: the last two nonmalicious errors, then the start of malicious code. Prepare two cards for the TOCTTOU act-out.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.2",
+          "questions": [
+            "Explain why an 8-letter name overflows `char name[8]`.",
+            "Name two overflow defenses and the limit of each."
+          ],
+          "answers": [
+            "It needs 9 bytes: 8 letters plus the zero byte. The ninth byte goes past the end of `name`.",
+            "For example: canary, detects but does not stop overwriting other variables; NX, attackers reuse existing code; ASLR, one leaked address defeats it; bounds checks, one missed check is enough."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "concept",
+          "title": "Incomplete mediation: trusting the client",
+          "tag": "3.2 · Definition",
+          "points": [
+            "**Mediation**: checking a request before acting",
+            "**Incomplete**: data not fully checked",
+            "Often trusts a check done in the **browser**",
+            "The user controls the browser"
+          ],
+          "code": "https://shop.example.com/buy?\n  item=phone&qty=2&price=45000",
+          "notes": "~3 min. Pfleeger's example: a web shop puts the price in the web address so the next page can show the total. Ask: what can a buyer do with this address? (Edit it.) Edit price=45000 live on the board."
+        },
+        {
+          "type": "table",
+          "title": "Changing the price in a web address",
+          "tag": "3.2 · Example",
+          "headers": [
+            "Step",
+            "What happens"
+          ],
+          "rows": [
+            [
+              "Normal order",
+              "2 phones × Rs 45,000 = Rs 90,000"
+            ],
+            [
+              "Attack",
+              "Buyer edits to `price=450`: total Rs 900"
+            ],
+            [
+              "Loss",
+              "Rs 89,100 on one order; logs look normal"
+            ],
+            [
+              "Fix",
+              "Server looks up the price itself; checks `qty`"
+            ]
+          ],
+          "reveal": true,
+          "caption": "JavaScript checks give convenience, never security.",
+          "notes": "~7 min. Before each row, ask the class to predict. Loss: 90,000 − 900 = 89,100. The server must look up the price in its own table and check that qty is a sensible whole number. Browser-side checks never give security, because the user controls the browser."
+        },
+        {
+          "type": "diagram",
+          "title": "TOCTTOU: the file changes between check and use",
+          "tag": "3.2 · Figure 3.4",
+          "mermaid": "sequenceDiagram\n  participant P as Root program\n  participant FS as File system\n  participant A as Attacker\n  P->>FS: Check: may user write /tmp/report?\n  FS-->>P: Yes\n  A->>FS: Replace /tmp/report with link to /etc/passwd\n  P->>FS: Open /tmp/report and write\n  FS-->>P: Writes into /etc/passwd",
+          "caption": "Figure 3.4: a race condition. Fix: check and use in one step, or use a private copy.",
+          "notes": "~4 min. Time-of-check to time-of-use: the program checks an access, then performs it a moment later, and the object changes in between. A race condition: the result depends on which activity happens first. Fix: open the file first (refusing links), then check the opened file; or work on a private copy."
+        },
+        {
+          "type": "activity",
+          "title": "Act it out: check, swap, write",
+          "tag": "3.2 · TOCTTOU",
+          "mode": "class",
+          "minutes": 6,
+          "steps": [
+            "Student A (root program) **checks** card \"/tmp/report\".",
+            "Student B (attacker) **swaps** the card for \"/etc/passwd\".",
+            "Student A **writes** to whatever card is there now.",
+            "Class: where was the gap? How do we close it?"
+          ],
+          "notes": "~6 min. Two volunteers, two cards. Run it twice: once slowly so the swap succeeds, once with A holding the card from check to write (atomic check-and-use), so B cannot swap. Expected: the gap is the time between check and use; close it by doing both in one uninterruptible step."
+        },
+        {
+          "type": "table",
+          "title": "Three nonmalicious errors",
+          "tag": "3.2 · Summary table",
+          "headers": [
+            "Error",
+            "Root cause",
+            "Typical control"
+          ],
+          "rows": [
+            [
+              "Buffer overflow",
+              "No check on data length",
+              "Bounds checks, safe languages, canaries, NX, ASLR"
+            ],
+            [
+              "Incomplete mediation",
+              "Trusting unchecked or client input",
+              "Validate every input on the server"
+            ],
+            [
+              "TOCTTOU",
+              "Gap between check and use",
+              "Atomic check-and-use; private copies"
+            ]
+          ],
+          "notes": "~2 min. Good revision for a 5-mark question (practice Q8)."
+        },
+        {
+          "type": "activity",
+          "title": "Quick check: 3.2 Q2 and Q3",
+          "tag": "3.2 · Check",
+          "mode": "pairs",
+          "minutes": 3,
+          "steps": [
+            "A form checks in JavaScript that a mark is 0-100. Why is this not enough? Name the error.",
+            "A program checks a file's permissions on Monday and writes on Tuesday. What goes wrong?"
+          ],
+          "notes": "~3 min. Q2: the user controls the browser, can switch off JavaScript or send a request directly; the server must check. Incomplete mediation. Q3: the file can change in between (replaced, linked, permissions changed), so the check no longer applies: TOCTTOU."
+        },
+        {
+          "type": "table",
+          "title": "Kinds of malicious code",
+          "tag": "3.3 · Definition",
+          "headers": [
+            "Kind",
+            "Key feature"
+          ],
+          "rows": [
+            [
+              "Virus",
+              "Attaches to a host; copies itself when the host runs"
+            ],
+            [
+              "Worm",
+              "Standalone; spreads through a network"
+            ],
+            [
+              "Trojan horse",
+              "Useful action plus a hidden harmful one"
+            ],
+            [
+              "Logic / time bomb",
+              "Harm triggered by a condition or a date"
+            ],
+            [
+              "Trapdoor",
+              "Hidden entry that skips normal checks"
+            ],
+            [
+              "Rabbit",
+              "Copies itself to use up a resource"
+            ],
+            [
+              "Rootkit",
+              "Hides malware by changing what the OS reports"
+            ],
+            [
+              "Bot / botnet",
+              "Remote control of one / many machines"
+            ]
+          ],
+          "lead": "**Malware**: code written deliberately to cause undesired effects",
+          "notes": "~5 min. Go through the eight kinds. Ask after each: is it about how it spreads, how it tricks, how it hides, or what it does?"
+        },
+        {
+          "type": "bigidea",
+          "title": "Real malware combines kinds",
+          "tag": "3.3 · Opening story",
+          "statement": "The cracked video editor was a **Trojan horse** that installed a **bot**, protected by a **rootkit**.",
+          "sub": "Classify by how it spreads, tricks, hides and what it does.",
+          "notes": "~2 min. Story: a student downloads a free cracked video editor; it works; two weeks later their Facebook account posts scam links. Ask: what entered the laptop, and how did it stay hidden? Then reveal the statement."
+        },
+        {
+          "type": "diagram",
+          "title": "How a virus attaches",
+          "tag": "3.3 · Figure 3.5",
+          "mermaid": "flowchart TB\n  subgraph AP[Appended]\n    direction LR\n    V1[Virus] --> P1[Original program]\n  end\n  subgraph SU[Surrounding]\n    direction LR\n    V2[Virus part 1] --> P2[Program] --> V3[Virus part 2]\n  end\n  subgraph IN[Integrated]\n    direction LR\n    P3[Program] --> V4[Virus] --> P4[Program]\n  end\n  AP ~~~ SU\n  SU ~~~ IN",
+          "caption": "Figure 3.5: a virus must run to spread, so it attaches where it will be run. It may also replace a program.",
+          "notes": "~4 min. Appended: runs first, then hands control back. Surrounding: runs before and after (for example, to hide itself from a file listing). Integrated: inserted inside the program's code."
+        },
+        {
+          "type": "concept",
+          "title": "Where viruses hide",
+          "tag": "3.3 · How a virus attaches",
+          "points": [
+            "**Boot-sector**: runs from the disk's first sector, before the OS",
+            "**Memory-resident**: stays in memory, infects each program run",
+            "**Document (macro)**: lives in Word or Excel macros"
+          ],
+          "lead": "Viruses hide where code runs often",
+          "notes": "~4 min. Ask: which of these spreads when you share a homework file? (The macro virus.) Link to the 3.3 check Q1: a macro on a USB stick that copies itself into every document is a virus, not a worm."
+        },
+        {
+          "type": "activity",
+          "title": "Quick sort: name the kind",
+          "tag": "3.3 · Class game",
+          "mode": "class",
+          "minutes": 10,
+          "steps": [
+            "Teacher reads a short description.",
+            "Class calls out: virus, worm, Trojan, rootkit, bot or logic bomb.",
+            "One student justifies the answer in one sentence."
+          ],
+          "notes": "~10 min. Ten descriptions, from the notes: (1) a Word macro that copies itself into every document you open (virus); (2) a program that spread across the Internet in 1988 by itself, using fingerd and sendmail (worm); (3) a free cracked video editor that also installs spyware (Trojan); (4) Sony BMG's 2005 CD software hiding files from Windows (rootkit); (5) cameras and routers taking orders from one server to flood Dyn (bot); (6) code that deletes files when a name is removed from the payroll (logic bomb); (7) a virus that runs from a disk's first sector before the OS loads (virus, boot-sector); (8) Slammer, reaching about 75,000 servers in minutes with no user action (worm); (9) code that deletes files when the date is the 13th (time bomb); (10) software that hides other malware's processes and connections (rootkit)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Incomplete mediation: never trust the client",
+            "TOCTTOU: check and use in **one step**",
+            "Virus needs a host; worm spreads itself",
+            "Trojan tricks; rootkit hides; bot obeys"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why are browser checks not security?",
+            "What is the gap in TOCTTOU?"
+          ],
+          "answers": [
+            "The user controls the browser and can turn checks off or send any request directly; only server checks count.",
+            "The time between the access check and the use: the object can change in between."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "Signatures, worms, targeted code",
+      "topics": "3.3, 3.4",
+      "objectives": [
+        "Explain why one changed byte defeats a hash signature",
+        "Estimate worm spread with a doubling model",
+        "Explain trapdoors, salami attacks and covert channels"
+      ],
+      "notes": "Session 4 of 10 (60 min). Today: why antivirus signatures fail, how fast worms spread, then targeted code planted by insiders. Use a door in the room for the covert-channel act-out.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.3",
+          "questions": [
+            "A USB stick holds a Word file whose macro copies itself into every document you open. Virus, worm or Trojan? Explain.",
+            "\"A virus and a worm are the same thing.\" Correct this."
+          ],
+          "answers": [
+            "A virus (macro virus): it attaches to documents and copies itself when they are opened. It does not spread across the network by itself.",
+            "A virus needs a host and usually a person to run it. A worm is standalone and spreads itself across a network, so it can spread in minutes."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "code",
+          "title": "Signatures: hash match vs pattern match",
+          "tag": "3.3 · Signatures",
+          "code": "import hashlib\n\nvirus = b\"\\x90\\x90 copy_self(); if date == 13: delete_files();\"\nvariant = virus.replace(b\"\\x90\\x90\", b\"\\x90\\x91\")  # 1 byte\n\nknown_bad = {hashlib.sha256(virus).hexdigest()}  # signatures\npattern = b\"copy_self(); if date == 13\"          # byte pattern\n\nfor name, body in [(\"virus\", virus), (\"variant\", variant)]:\n    by_hash = hashlib.sha256(body).hexdigest() in known_bad\n    by_pattern = pattern in body\n    print(f\"{name:8} hash match: {by_hash!s:5}  \"\n          f\"pattern match: {by_pattern}\")",
+          "highlight": [
+            4,
+            10,
+            11
+          ],
+          "callouts": [
+            "virus: hash **True**, pattern **True**",
+            "variant: hash **False**, pattern **True**",
+            "One changed byte defeats the hash"
+          ],
+          "notes": "~6 min. Antivirus scans for signatures: byte patterns or hashes of known viruses. Line 4 changes one byte. Before running, the class predicts both columns for variant. Expected: hash False (Unit 2: one changed byte changes the whole hash), pattern True."
+        },
+        {
+          "type": "bigidea",
+          "title": "Polymorphic viruses beat signatures",
+          "tag": "3.3 · Why signatures fail",
+          "statement": "A **polymorphic virus** changes its appearance each time it copies itself, so **no fixed byte pattern** remains to match.",
+          "sub": "So modern antivirus adds **behavior detection**: watching what a program *does*.",
+          "notes": "~2 min. For example, it encrypts its body with a new key and changes the small decryption routine. The pattern in the code still matched only until the virus changes that part too. Behavior detection watches for things like encrypting many files quickly or hiding processes."
+        },
+        {
+          "type": "table",
+          "title": "How fast did Slammer spread?",
+          "tag": "3.3 · Example",
+          "headers": [
+            "Step",
+            "Working"
+          ],
+          "rows": [
+            [
+              "Model",
+              "After d doublings, 1 host becomes 2ᵈ"
+            ],
+            [
+              "Find d",
+              "2¹⁶ = 65,536 < 75,000 < 2¹⁷ = 131,072: **17**"
+            ],
+            [
+              "Time",
+              "17 × 8.5 s = **144.5 s**, about 2.4 minutes"
+            ],
+            [
+              "Reality",
+              "Congestion slowed it; patch **before** the attack"
+            ]
+          ],
+          "reveal": true,
+          "lead": "Doubling every 8.5 s; about 75,000 hosts (January 2003)",
+          "notes": "~5 min. First the Morris worm (1988): fingerd buffer overflow, sendmail debug trapdoor, guessed passwords; about 6,000 computers, a tenth of the Internet then (the notes mark these figures [verify], as are Slammer's). Worms grow roughly exponentially until vulnerable machines run out. Before each row, ask the class for the next step."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: a slower worm",
+          "tag": "3.3 · Try it",
+          "mode": "individual",
+          "minutes": 5,
+          "steps": [
+            "A worm doubles every **30 minutes**; **250,000** machines are vulnerable.",
+            "2¹⁷ = 131,072. Is that enough?",
+            "Find the number of doublings and the time in hours."
+          ],
+          "notes": "~5 min. Answer: 131,072 < 250,000, not enough. 2^18 = 262,144 ≥ 250,000, so 18 doublings: 18 × 30 = 540 minutes = 9 hours. Ask: is 9 hours enough to patch? (Barely; defenses must already be in place.)"
+        },
+        {
+          "type": "concept",
+          "title": "Trapdoors: hidden ways in",
+          "tag": "3.4 · Trapdoors",
+          "points": [
+            "Undocumented entry that **skips normal checks**",
+            "Often a forgotten **debugging hook** (`sendmail`)",
+            "Thompson (1984): compiler plants one in `login`",
+            "2024 `xz` backdoor: a real one"
+          ],
+          "lead": "**Targeted malicious code**: written for one system or victim",
+          "notes": "~3 min. Pfleeger's three targeted examples: trapdoors, salami attacks, covert channels. Thompson's Turing Award lecture 'Reflections on Trusting Trust' (given 1983, published 1984): a compiler that inserts a trapdoor into login and into new copies of itself, so no source code shows it."
+        },
+        {
+          "type": "code",
+          "title": "A salami program",
+          "tag": "3.4 · Salami attacks",
+          "code": "from decimal import Decimal, ROUND_DOWN\n\nbalances = [Decimal(\"12345.67\"), Decimal(\"80210.05\"),\n            Decimal(\"4999.99\"), Decimal(\"150000.00\")]\nmonthly_rate = Decimal(\"0.06\") / 12     # 6% a year, monthly\n\nskimmed = Decimal(0)\nfor b in balances:\n    exact = b * monthly_rate\n    paid = exact.quantize(Decimal(\"0.01\"), rounding=ROUND_DOWN)\n    skimmed += exact - paid             # slice to the attacker\n    print(f\"{b:>10}  exact {exact:.5f}  paid {paid}\")\nprint(f\"slices this month: {skimmed * 100:.3f} paisa\")",
+          "highlight": [
+            10,
+            11
+          ],
+          "callouts": [
+            "12345.67: exact 61.72835, paid 61.72",
+            "4999.99: exact 24.99995, paid 24.99",
+            "slices this month: **1.855 paisa**"
+          ],
+          "notes": "~4 min. A salami attack takes thin slices from many accounts. Banks calculate interest to fractions of a paisa (1 rupee = 100 paisa) but credit whole paisa. An honest program rounds consistently; this one cuts the fraction off (line 10) and keeps it (line 11)."
+        },
+        {
+          "type": "table",
+          "title": "How big is a salami?",
+          "tag": "3.4 · Example",
+          "headers": [
+            "Step",
+            "Working"
+          ],
+          "rows": [
+            [
+              "Four accounts",
+              "Less than 1 paisa each; 1.855 paisa together"
+            ],
+            [
+              "Average slice",
+              "About half a paisa per account"
+            ],
+            [
+              "200,000 accounts",
+              "200,000 × 0.5 × 12 = 1,200,000 paisa = **Rs 12,000** a year"
+            ],
+            [
+              "Why it survives",
+              "Nobody complains about < 1 paisa; only a code audit finds it"
+            ]
+          ],
+          "notes": "~3 min. Ask before the third row: how much a year for a bank with 200,000 accounts paid monthly?"
+        },
+        {
+          "type": "diagram",
+          "title": "A covert channel: lock = 1, unlock = 0",
+          "tag": "3.4 · Figure 3.6",
+          "mermaid": "sequenceDiagram\n  participant T as Trojan (high)\n  participant F as Shared file\n  participant S as Spy (low)\n  T->>F: Lock (bit 1)\n  S->>F: Try lock: fails, so 1\n  T->>F: Unlock (bit 0)\n  S->>F: Try lock: works, so 0",
+          "caption": "Covert channel: a mechanism not meant for communication. Storage: presence of an object. Timing: speed of an event.",
+          "notes": "~4 min. A Trojan may read secret data but may not write where a low-level spy can read (3.11). It can still leak: each tick it locks a shared file (1) or leaves it unlocked (0). The spy is allowed to try locking the file and learns one bit per tick. That is a storage channel; using the CPU for a long or short time is a timing channel."
+        },
+        {
+          "type": "activity",
+          "title": "Act it out: the door channel",
+          "tag": "3.4 · Figure 3.6",
+          "mode": "class",
+          "minutes": 5,
+          "steps": [
+            "The \"Trojan\" gets a secret 4-bit number on paper.",
+            "Each tick: door **shut = 1**, door **open = 0**.",
+            "The \"spy\" outside writes down the bits.",
+            "Did any message pass? Which rule was broken?"
+          ],
+          "notes": "~5 min. One student at the door, one outside able to see it, teacher claps the ticks. Expected: the secret passes although no message was written; no access-control rule was broken, which is why covert channels escape access controls."
+        },
+        {
+          "type": "table",
+          "title": "Leaking a key through a slow channel",
+          "tag": "3.4 · Example",
+          "headers": [
+            "Step",
+            "Working"
+          ],
+          "rows": [
+            [
+              "Channel speed",
+              "One check every 0.1 s = 10 bits per second"
+            ],
+            [
+              "Secret size",
+              "2048-bit RSA private key = 2,048 bits"
+            ],
+            [
+              "Time",
+              "2,048 ÷ 10 = **204.8 s**, under 4 minutes"
+            ],
+            [
+              "Lesson",
+              "Designers can only slow channels and audit for them"
+            ]
+          ],
+          "notes": "~3 min. Misconception: 'a secret leaked one bit at a time is harmless'. Passwords and keys are short, so even a slow channel leaks them quickly."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: 3.4 check",
+          "tag": "3.4 · Check",
+          "mode": "pairs",
+          "minutes": 10,
+          "steps": [
+            "Why do debugging hooks become security problems?",
+            "Why do customers miss a salami attack, but an auditor reading the code can find it?",
+            "Give one storage channel and one timing channel on a shared computer."
+          ],
+          "notes": "~10 min. Q1: a short cut past normal checks; forgotten, it becomes a trapdoor anyone who knows it can use (Morris worm, sendmail debug mode). Q2: each loses less than a paisa and totals balance; the auditor sees fractions cut off and sent to one account. Q3: storage: create or delete a file, lock or unlock a shared file. Timing: use the CPU heavily (1) or leave it idle (0)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "One changed byte beats a **hash** signature",
+            "Worms double: patch **before** the attack",
+            "Trapdoor: hidden entry skipping checks",
+            "Salami: tiny slices from many accounts",
+            "Covert channel: storage or timing"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why does one changed byte beat a hash signature?",
+            "Give one storage channel."
+          ],
+          "answers": [
+            "A hash changes completely when one byte changes, so the new copy's hash is not on the signature list.",
+            "Locking (1) or unlocking (0) a shared file; or creating or deleting a file."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "Controls against program threats",
+      "topics": "3.5",
+      "objectives": [
+        "Classify controls as developmental, OS or administrative",
+        "Read flawfinder output and fix the flaws it finds",
+        "Say what each control finds and misses"
+      ],
+      "notes": "Session 5 of 10 (60 min). Today: how to prevent the flaws of sessions 2-4. Lab 5 (flawfinder, RATS) follows this session.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.4",
+          "questions": [
+            "Give one fact about a salami attack.",
+            "Give one storage channel.",
+            "Give one timing channel."
+          ],
+          "answers": [
+            "For example: each slice is under a paisa; 200,000 accounts give about Rs 12,000 a year; only a code audit finds it.",
+            "Locking or unlocking a shared file; creating or deleting a file.",
+            "Using the CPU heavily (1) or leaving it idle (0)."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "bigidea",
+          "title": "Three kinds of control",
+          "tag": "3.5 · Definition",
+          "statement": "**Developmental** controls: good design, review and testing. **Operating-system** controls: limit what any program can do at run time. **Administrative** controls: the organization's rules.",
+          "sub": "You cannot test security into a program at the end.",
+          "notes": "~2 min. Pfleeger groups the controls into three kinds. Flaws must be prevented while a program is designed, written and maintained."
+        },
+        {
+          "type": "diagram",
+          "title": "Controls along the development life cycle",
+          "tag": "3.5 · Figure 3.7",
+          "mermaid": "flowchart LR\n  R[\"Requirements<br/>hazard analysis\"] --> D[\"Design<br/>modularity\"]\n  D --> C[\"Code<br/>reviews,<br/>static analysis\"]\n  C --> T[\"Test<br/>black-box, clear-box,<br/>penetration\"]\n  T --> M[\"Maintain<br/>configuration<br/>control\"]",
+          "caption": "Figure 3.7: each stage has its own developmental control.",
+          "notes": "~3 min. Walk down the life cycle. Ask: at which stage would a forgotten debugging hook be caught? (Code reviews; configuration control in maintenance.)"
+        },
+        {
+          "type": "concept",
+          "title": "Developmental controls",
+          "tag": "3.5 · Developmental controls",
+          "points": [
+            "**Modularity**, encapsulation, information hiding",
+            "**Peer reviews**: review, walk-through, inspection",
+            "**Hazard analysis**: HAZOP, FMEA, fault trees",
+            "**Testing**: black-box, clear-box, penetration, regression",
+            "**Static analysis**; **configuration control**"
+          ],
+          "split": 0.9,
+          "notes": "~4 min. Small modules with narrow interfaces are easier to review, and a flaw does not spread. A walk-through: the author leads others through the code; an inspection is formal and checklist-driven. Reviews find faults that testing misses, including trapdoors. Regression testing checks that a fix broke nothing. Also good design: fail safe (deny when something goes wrong). Configuration control makes unauthorized changes visible."
+        },
+        {
+          "type": "compare",
+          "title": "Operating-system and administrative controls",
+          "tag": "3.5",
+          "left": {
+            "heading": "OS controls",
+            "points": [
+              "Run examined code as **trusted software**",
+              "**Mutual suspicion**: check each other's inputs",
+              "**Confine** a program so it cannot leak",
+              "Keep an **access log**"
+            ]
+          },
+          "right": {
+            "heading": "Administrative controls",
+            "points": [
+              "Standards of program development",
+              "Audits of those standards",
+              "**Separation of duties**: writer is not the installer"
+            ]
+          },
+          "notes": "~4 min. Separation of duties: the programmer who writes the payment module does not approve and install it. Ask: which control would stop a salami programmer? (Separation of duties plus a review of the rounding code.)"
+        },
+        {
+          "type": "activity",
+          "title": "Find the two flaws in login.c",
+          "tag": "3.5 · Before the tool",
+          "mode": "pairs",
+          "minutes": 4,
+          "code": "#include <stdio.h>\n#include <string.h>\n\nint check(const char *input) {\n    char name[8];\n    strcpy(name, input);\n    printf(input);\n    return strcmp(name, \"admin\") == 0;\n}",
+          "task": "Read `check()`. Find **two** lines an attacker can abuse, and say what each allows.",
+          "notes": "~4 min. Pairs, 3 min, before showing the tool's output. Expected: line 6, strcpy with no length check (buffer overflow); line 7, printf(input), user text used as a format string."
+        },
+        {
+          "type": "code",
+          "title": "flawfinder finds risky calls",
+          "tag": "3.5 · flawfinder 2.0.20 (Lab 5)",
+          "code": "$ flawfinder login.c\nlogin.c:6:  [4] (buffer) strcpy:\n  Does not check for buffer overflows when copying\n  to destination [MS-banned] (CWE-120).\nlogin.c:7:  [4] (format) printf:\n  If format strings can be influenced by an attacker,\n  they can be exploited (CWE-134).\nlogin.c:5:  [2] (buffer) char:\n  Statically-sized arrays can be improperly\n  restricted ... (CWE-119!/CWE-120).\nHits = 3",
+          "highlight": [
+            2,
+            5,
+            8
+          ],
+          "callouts": [
+            "`[4]` = risk level, 0 (low) to 5 (high)",
+            "**CWE-120**: classic buffer overflow",
+            "CWE-134: format string",
+            "Line 5 flagged as a warning only"
+          ],
+          "notes": "~5 min. Read the output line by line: file and line number, risk level, category, function, explanation, CWE. CWE (Common Weakness Enumeration) is a public catalog of weakness types. RATS is run the same way (rats login.c) and reports High/Medium/Low severity; the notes mark that output [verify]."
+        },
+        {
+          "type": "table",
+          "title": "Fixing the flaws flawfinder found",
+          "tag": "3.5 · Example",
+          "headers": [
+            "Hit",
+            "Fix"
+          ],
+          "rows": [
+            [
+              "Line 6 `strcpy` [4]",
+              "`snprintf(name, sizeof name, \"%s\", input);` and reject cut input"
+            ],
+            [
+              "Line 7 `printf(input)` [4]",
+              "`printf(\"%s\", input);` (`%x` leaks stack, `%n` writes)"
+            ],
+            [
+              "Line 5 `char` [2]",
+              "Not a fault alone; reviewer marks it checked"
+            ],
+            [
+              "Re-run (regression)",
+              "Level-4 hits gone: no **known** risky patterns"
+            ]
+          ],
+          "reveal": true,
+          "mono": [],
+          "notes": "~6 min. Before each row, ask for the fix. Line 7: a user who types %x %x %x makes printf print stack memory; %n even writes to memory. A constant format prints the input only as text. Last row: a clean result does not mean secure."
+        },
+        {
+          "type": "table",
+          "title": "What each control finds and misses",
+          "tag": "3.5 · Comparison",
+          "headers": [
+            "Control",
+            "Finds",
+            "Misses"
+          ],
+          "rows": [
+            [
+              "Static analysis tool",
+              "Known risky calls, quickly",
+              "Logic and design flaws; false positives"
+            ],
+            [
+              "Code inspection",
+              "Logic flaws, trapdoors",
+              "Slow; depends on reviewers"
+            ],
+            [
+              "Testing",
+              "Failures on chosen inputs",
+              "Untested paths and inputs"
+            ],
+            [
+              "Penetration testing",
+              "Real attack paths",
+              "No proof others do not exist"
+            ]
+          ],
+          "notes": "~5 min. Then ask: which control would catch the fee-app fault from 3.1? Take votes before the next slide. Expected: code inspection (a reviewer sees the amount is never checked) or penetration testing; not the static tool, because there is no risky call to match."
+        },
+        {
+          "type": "warning",
+          "title": "A clean report is not a secure program",
+          "tag": "3.5 · Common mistake",
+          "wrong": {
+            "text": "\"flawfinder found **nothing**, so the program has no flaws.\""
+          },
+          "right": {
+            "text": "Static tools look for **known patterns**. They cannot see a missing price check or a salami in correct-looking arithmetic. They are **one layer** among several."
+          },
+          "notes": "~5 min. Link back to the fee app: its fault is a missing check, not a risky call."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: 3.5 check",
+          "tag": "3.5 · Check",
+          "mode": "individual",
+          "minutes": 10,
+          "steps": [
+            "Which developmental control is most likely to find a deliberate **trapdoor**? Why?",
+            "Why is `printf(input)` risky but `printf(\"%s\", input)` is not?",
+            "What is **regression testing**, and why is it needed after a security patch?"
+          ],
+          "notes": "~10 min. Alone 6 min, then compare. Q1: peer review, especially formal inspection, with configuration control; a trapdoor passes tests but reviewers see the extra path. Q2: the first argument is a format; user %x or %n reads or writes stack memory; with \"%s\" the input is only text. Q3: re-running earlier tests after a change; a patch may break functions or bring back an old fault."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Controls: **developmental**, **OS**, **administrative**",
+            "Reviews find what tests miss (trapdoors)",
+            "flawfinder: risk level and CWE per hit",
+            "Clean report = no **known** risky patterns"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "concept",
+          "title": "Lab 5: flaw-finding tools",
+          "tag": "Lab 5 · Brief",
+          "points": [
+            "Run both tools on the same C file",
+            "Tabulate: line, risk level, CWE, real fault?",
+            "Fix, then re-run (regression)"
+          ],
+          "code": "$ flawfinder login.c\n$ rats login.c",
+          "notes": "~2 min. Brief for Lab 5. The flawfinder output in 3.5 was run here; RATS output is marked [verify], so students record what RATS actually prints on the lab machines."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "What does a clean flawfinder report prove?",
+            "Fix `printf(input)`."
+          ],
+          "answers": [
+            "Only that no known risky patterns were found, not that the program is secure.",
+            "`printf(\"%s\", input);` a constant format."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "OS protection and memory protection",
+      "topics": "3.6, 3.7",
+      "objectives": [
+        "Name the protected objects and four kinds of separation",
+        "Calculate addresses under base/bounds and segmentation",
+        "Translate a paged address and say when the hardware traps"
+      ],
+      "notes": "Session 6 of 10 (60 min). Today: what the OS protects, then the hardware that checks every memory address. Calculators needed.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.5 and Lab 5",
+          "questions": [
+            "Give one finding from Lab 5: a line, its risk level and its CWE.",
+            "Why is `printf(input)` risky but `printf(\"%s\", input)` is not?"
+          ],
+          "answers": [
+            "For example: `strcpy` at risk level 4, CWE-120 (buffer overflow).",
+            "The first argument is a format; user `%x` or `%n` reads or writes stack memory. With `\"%s\"` the input is only printed as text."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "table",
+          "title": "Four kinds of separation",
+          "tag": "3.6 · Separation",
+          "headers": [
+            "Kind",
+            "Meaning",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Physical",
+              "Different physical objects",
+              "A separate printer for payroll"
+            ],
+            [
+              "Temporal",
+              "Different times",
+              "Exam processing only at night"
+            ],
+            [
+              "Logical",
+              "Each process sees only itself",
+              "Its own address space"
+            ],
+            [
+              "Cryptographic",
+              "Hidden from outsiders",
+              "An encrypted home folder"
+            ]
+          ],
+          "lead": "**Protected objects**: memory, devices, programs, networks, data",
+          "notes": "~4 min. A college server runs a hundred students' programs at once. Pfleeger's protected objects: memory; sharable I/O devices such as disks; serially reusable devices such as printers; sharable programs; networks; sharable data. Separation is the basis of protection."
+        },
+        {
+          "type": "diagram",
+          "title": "Levels of protection",
+          "tag": "3.6 · Figure 3.8",
+          "caption": "Strict separation is wasteful, so the OS allows controlled sharing. Further right = finer control.",
+          "mermaid": "flowchart LR\n  A[\"No<br/>protection\"] --> B[Isolation]\n  B --> C[\"Share all<br/>or nothing\"]\n  C --> D[\"Share via<br/>access<br/>limitation\"]\n  D --> E[\"Share by<br/>capabilities\"]\n  E --> F[\"Limit use<br/>of an object\"]",
+          "notes": "~3 min. Granularity: file vs field. Access limitation checks each access against a list; capabilities pass rights as unforgeable tokens; limit use controls how: view but not print. Protecting a whole file is easier than each field, but finer control shares more precisely (Unit 4)."
+        },
+        {
+          "type": "table",
+          "title": "Choosing a level of protection on campus",
+          "tag": "3.6 · Example",
+          "headers": [
+            "Object",
+            "Protection"
+          ],
+          "rows": [
+            [
+              "Lab printer",
+              "Temporal separation: one job at a time, in a queue"
+            ],
+            [
+              "Assignment folders",
+              "Access limitation: owner and course teacher only"
+            ],
+            [
+              "Final question paper",
+              "Cryptographic (encrypted) + physical (offline)"
+            ]
+          ],
+          "notes": "~3 min. Ask for each object before showing it. Misconception: separation does not mean no sharing; most protection work is controlled sharing."
+        },
+        {
+          "type": "concept",
+          "title": "Fence, base and bounds",
+          "tag": "3.7 · Figure 3.9",
+          "points": [
+            "**Fence**: OS below, user above; no user-user protection",
+            "**Base**: lowest physical address",
+            "**Bounds**: upper limit",
+            "Physical = base + program address < bounds"
+          ],
+          "mermaid": "flowchart TB\n  A[Program address] --> ADD[Add base]\n  ADD --> CMP{Below bounds?}\n  CMP -- yes --> MEM[Access memory]\n  CMP -- no --> TRAP[Trap to OS]",
+          "notes": "~5 min. Memory protection is done in hardware because it checks every memory reference, billions per second. The hardware traps: stops the instruction and hands control to the OS. A fence protects the OS from the user, not users from each other. Switching users means reloading the two registers. Tagged architecture: each word carries tag bits."
+        },
+        {
+          "type": "table",
+          "title": "Base 40,000, bounds 42,000",
+          "tag": "3.7 · Example",
+          "headers": [
+            "Program address",
+            "Physical",
+            "Below 42,000?",
+            "Result"
+          ],
+          "rows": [
+            [
+              "1,500",
+              "40,000 + 1,500 = 41,500",
+              "Yes",
+              "Allowed"
+            ],
+            [
+              "2,300",
+              "40,000 + 2,300 = 42,300",
+              "No",
+              "**Trap**"
+            ],
+            [
+              "0",
+              "40,000",
+              "Yes",
+              "Own first byte, not the OS"
+            ]
+          ],
+          "notes": "~7 min. Cover the table; the class calculates each address before you uncover it. Row 2: the program is trying to touch the next user's memory. Row 3: relocation itself protects the OS; address 0 is the program's own first byte."
+        },
+        {
+          "type": "table",
+          "title": "Three segmented addresses",
+          "tag": "3.7 · Segmentation",
+          "headers": [
+            "Address",
+            "Check",
+            "Result"
+          ],
+          "rows": [
+            [
+              "(1, 2,500)",
+              "2,500 < 3,000; DATA",
+              "20,000 + 2,500 = **22,500**"
+            ],
+            [
+              "(1, 3,200)",
+              "3,200 not < 3,000",
+              "**Trap**"
+            ],
+            [
+              "Write (0, 100)",
+              "CODE is execute-only",
+              "**Trap**"
+            ]
+          ],
+          "lead": "CODE (seg 0): base 10,000, length 4,000, execute · DATA (seg 1): base 20,000, length 3,000, read/write",
+          "caption": "Check offset < length and the right. Variable sizes: **external fragmentation**.",
+          "notes": "~8 min. Segmentation divides a program into logical pieces (code, data, stack), each with its own size and rights; the OS keeps a segment table with base, length and rights. Before showing the rows, the class works out each address. Segments give per-piece protection and allow sharing one segment between users, but variable sizes cause external fragmentation."
+        },
+        {
+          "type": "concept",
+          "title": "Paging: split, look up, combine",
+          "tag": "3.7 · Figure 3.10",
+          "points": [
+            "p = ⌊a / P⌋, d = a mod P",
+            "Physical = f × P + d",
+            "f = frame from the **page table**",
+            "Page not in table: **trap**"
+          ],
+          "mermaid": "flowchart TB\n  L[Logical address] --> S[Split: page, offset]\n  S --> PT{Page in table?}\n  PT -- yes --> F[Frame x page size + offset]\n  PT -- no --> T[Trap to OS]",
+          "notes": "~4 min. Paging divides the program into equal pages and memory into frames of the same size. a: logical address; P: page size; p: page number; d: offset; f: frame number."
+        },
+        {
+          "type": "table",
+          "title": "Translating a paged address",
+          "tag": "3.7 · Example",
+          "headers": [
+            "Step",
+            "Working"
+          ],
+          "rows": [
+            [
+              "Split",
+              "13,000 ÷ 4,096 = 3 remainder 712: page 3, offset 712"
+            ],
+            [
+              "Look up",
+              "Page 3 → frame 9"
+            ],
+            [
+              "Combine",
+              "9 × 4,096 + 712 = 36,864 + 712 = **37,576**"
+            ],
+            [
+              "Bad address",
+              "20,000 ÷ 4,096 = 4 rem 3,616: page 4 not in table, **trap**"
+            ]
+          ],
+          "reveal": true,
+          "lead": "Page size 4,096; page table {0→2, 1→7, 2→5, 3→9}",
+          "notes": "~6 min. Before each row, the class does the step. The Python translate() program in the notes prints the same two results. The program can never even name memory outside its pages."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 2",
+          "question": "Page size 4,096; page table {0→2, 1→7, 2→5, 3→9}. Logical address 8,200 maps to:",
+          "options": [
+            "8,200",
+            "20,488",
+            "28,680",
+            "A trap, because 8,200 is larger than the page size"
+          ],
+          "answer": "B",
+          "explain": "8,200 ÷ 4,096 = page 2, offset 8. Page 2 → frame 5: 5 × 4,096 + 8 = 20,488.",
+          "notes": "~4 min. Vote, pairs discuss, vote again. A: they think the program address is the physical address. C: wrong row (page 1 → frame 7). D: they compare the whole address, not the offset, with the page size."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: paging and segments",
+          "tag": "3.7 · Try it",
+          "mode": "individual",
+          "minutes": 4,
+          "steps": [
+            "Same page table: translate **9,500**. Start: 9,500 ÷ 4,096 = 2 remainder ...",
+            "Segment table: translate **(0, 4,100)**.",
+            "Translate **(0, 3,999)** for an execute."
+          ],
+          "notes": "~4 min. Answers: (1) remainder 1,308; page 2 → frame 5: 20,480 + 1,308 = 21,788. (2) 4,100 is not less than 4,000: trap. (3) 3,999 < 4,000 and CODE allows execute: 10,000 + 3,999 = 13,999. Homework: the methods table in 3.7 (fence, base/bounds, segmentation, paging, paged segmentation)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Separation: physical, temporal, logical, cryptographic",
+            "Hardware checks **every** address",
+            "Base/bounds: base + address < bounds",
+            "Segment: offset < length, rights allowed",
+            "Page: f × P + d; missing page traps"
+          ],
+          "notes": "~2 min. Read the points with the class. Misconception: the program address is not the physical address; two programs can both use address 1,000."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Base 30,000, bounds 31,000: is program address 1,200 allowed?",
+            "Why does a fence not protect users from each other?"
+          ],
+          "answers": [
+            "No. Physical = 30,000 + 1,200 = 31,200, which is not below 31,000, so the hardware traps.",
+            "A fence only separates the OS (below) from the user area (above); users above it can still reach each other's memory."
+          ],
+          "notes": "~5 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "File protection",
+      "topics": "3.8",
+      "objectives": [
+        "Read and write Unix permission modes in octal and rwx",
+        "Explain the setuid bit",
+        "Store an access control matrix as ACLs or capabilities, and compare them"
+      ],
+      "notes": "Session 7 of 10 (60 min). Today: how the OS records who may do what to each file.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.7",
+          "questions": [
+            "Why must memory protection be done by hardware?",
+            "A fence protects the OS. Why is it not enough for a multi-user system?",
+            "Compare segmentation and paging on fragmentation and on how meaningful their protection is."
+          ],
+          "answers": [
+            "Every instruction may touch memory, billions of times a second; a software check would be far too slow and would itself need protecting.",
+            "It only separates the OS from the user area; users can still reach each other's memory.",
+            "Segmentation: external fragmentation, but meaningful rights per piece. Paging: no external fragmentation, but pages have no meaning, so rights are coarse."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "concept",
+          "title": "From all-none to owner, group, others",
+          "tag": "3.8 · Group protection",
+          "points": [
+            "**All-none**: public or private only",
+            "**Group protection** (Unix): owner, one group, others",
+            "Limit: a file has only **one group**",
+            "Octal: **r = 4, w = 2, x = 1**"
+          ],
+          "code": "mode 640\n  owner  6 = 4 + 2  rw-\n  group  4          r--\n  others 0          ---",
+          "notes": "~4 min. Story: a teacher keeps grades.csv on the department server; she edits it, other teachers read it, students have no access. File protection controls which subjects may do which operations to each file. Early all-none protection could not share with only some users."
+        },
+        {
+          "type": "code",
+          "title": "Modes as ls -l prints them",
+          "tag": "3.8 · stat.filemode",
+          "code": "import stat\n\nfor mode in [0o640, 0o644, 0o4755]:\n    print(oct(mode), stat.filemode(stat.S_IFREG | mode))",
+          "highlight": [
+            4
+          ],
+          "callouts": [
+            "`0o640 -rw-r-----`",
+            "`0o644 -rw-r--r--`",
+            "`0o4755 -rwsr-xr-x`"
+          ],
+          "notes": "~5 min. Before running, ask the class to write 644 as rwx. Then run. The s in the last line comes next."
+        },
+        {
+          "type": "bigidea",
+          "title": "setuid: run with the owner's rights",
+          "tag": "3.8 · setuid",
+          "statement": "The leading **4** in 4755 is the **setuid bit** (the `s`): the program runs with its **owner's** rights.",
+          "sub": "`/usr/bin/passwd` is setuid root, so users can change their own password in a file only root may write.",
+          "notes": "~3 min. Pfleeger calls this temporary acquired permission. setuid programs must be written with great care: recall TOCTTOU from session 3, which was a root program."
+        },
+        {
+          "type": "table",
+          "title": "Who can do what to grades.csv?",
+          "tag": "3.8 · Example",
+          "headers": [
+            "Who",
+            "Which digit",
+            "Result"
+          ],
+          "rows": [
+            [
+              "`ram` edits (owner)",
+              "6 = read + write",
+              "Allowed"
+            ],
+            [
+              "`sita` reads (in `faculty`)",
+              "4 = read",
+              "Allowed"
+            ],
+            [
+              "`hari` (student)",
+              "0 (others)",
+              "No access"
+            ],
+            [
+              "Head of department (not in `faculty`)",
+              "Only by joining the whole group",
+              "Needs an **ACL**"
+            ]
+          ],
+          "reveal": true,
+          "lead": "Owner `ram`, group `faculty`, mode **640**",
+          "notes": "~6 min. Before each row, the class says which digit applies. The last row is the limit of group protection."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: permission bits",
+          "tag": "3.8 · Try it",
+          "mode": "individual",
+          "minutes": 4,
+          "steps": [
+            "Script `backup.sh`: owner read, write, run; group read, run; others nothing. Owner digit 4 + 2 + 1 = 7. Full mode?",
+            "Write mode **754** as an `rwx` string."
+          ],
+          "notes": "~4 min. Answers: (1) group r-x = 5, others 0: mode 750 (rwxr-x---). (2) 7, 5, 4: rwxr-xr--."
+        },
+        {
+          "type": "table",
+          "title": "The access control matrix",
+          "tag": "3.8 · Matrix",
+          "headers": [
+            "",
+            "grades.csv",
+            "timetable.pdf",
+            "marks_app"
+          ],
+          "rows": [
+            [
+              "ram",
+              "own, read, write",
+              "read",
+              "execute"
+            ],
+            [
+              "sita",
+              "read",
+              "read",
+              "execute"
+            ],
+            [
+              "hari",
+              "none",
+              "read",
+              "none"
+            ]
+          ],
+          "lead": "One row per **subject**, one column per **object**",
+          "caption": "Real matrices are huge and mostly empty, so they are stored in pieces.",
+          "notes": "~4 min. Ask: how many cells would a server with 1,000 users and a million files have? (A billion, mostly empty.) So systems store it by column or by row."
+        },
+        {
+          "type": "concept",
+          "title": "Store it by column or by row",
+          "tag": "3.8 · Figure 3.11",
+          "points": [
+            "**ACL**: a column, stored with the object",
+            "**Capability**: unforgeable token held by a subject",
+            "**Capability list**: a subject's row",
+            "ACL of grades.csv: ram: own, read, write; sita: read"
+          ],
+          "mermaid": "flowchart TB\n  M[Access control matrix] -- by column, per object --> ACL[Access control list]\n  M -- by row, per subject --> CAP[Capability list]",
+          "notes": "~4 min. NTFS and Linux (setfacl, getfacl) use ACLs. The OS, or cryptography, must stop processes forging capabilities. Procedure-oriented access control: objects reached only through trusted procedures that check each request. Analogy: an ACL is the guest list at the door; a capability is a ticket in your pocket."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: write an ACL and a capability list",
+          "tag": "3.8 · Matrix",
+          "mode": "pairs",
+          "minutes": 7,
+          "steps": [
+            "Write the **ACL** of `timetable.pdf`.",
+            "Write the **capability list** of `hari`.",
+            "Which question does each answer quickly?"
+          ],
+          "notes": "~7 min. Expected: ACL of timetable.pdf: ram: read; sita: read; hari: read. Capability list of hari: timetable.pdf (read). The ACL answers 'who can use this file?'; the capability list answers 'what can this user use?'."
+        },
+        {
+          "type": "table",
+          "title": "ACL vs capability",
+          "tag": "3.8 · Comparison",
+          "headers": [
+            "Criterion",
+            "ACL",
+            "Capability"
+          ],
+          "rows": [
+            [
+              "Stored with",
+              "The object",
+              "The subject"
+            ],
+            [
+              "Answers quickly",
+              "Who can use this file?",
+              "What can this user use?"
+            ],
+            [
+              "Revoke one user",
+              "Easy: edit one list",
+              "Hard: find every copy"
+            ],
+            [
+              "Delegate a right",
+              "Owner edits the list",
+              "Pass the token"
+            ],
+            [
+              "Example",
+              "NTFS ACLs, `setfacl`",
+              "File descriptor; Kerberos ticket"
+            ]
+          ],
+          "notes": "~5 min. Revocation and delegation are the two exam points (practice Q9). Recalling every copied ticket is hard; cancelling a guest on the list is easy."
+        },
+        {
+          "type": "activity",
+          "title": "Quick check: 3.8 Q2 and Q3",
+          "tag": "3.8 · Check",
+          "mode": "individual",
+          "minutes": 5,
+          "steps": [
+            "Which is easier to revoke, an ACL entry or a capability? Why?",
+            "Write the capability list of `sita`."
+          ],
+          "notes": "~5 min. Q2: an ACL entry: edit the one list with the object; a capability may have been copied and passed on. Q3: sita: grades.csv (read), timetable.pdf (read), marks_app (execute)."
+        },
+        {
+          "type": "warning",
+          "title": "Permission bits are a small ACL",
+          "tag": "3.8 · Common mistake",
+          "wrong": {
+            "text": "\"Unix permission bits and ACLs are **unrelated**.\""
+          },
+          "right": {
+            "text": "The nine bits are a fixed ACL with exactly **three** entries: owner, group, others. A full ACL allows **any number** of entries."
+          },
+          "notes": "~2 min."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Octal: r = 4, w = 2, x = 1",
+            "setuid: runs with the **owner's** rights",
+            "ACL = column, with the object",
+            "Capability list = row, with the subject",
+            "ACL easy to revoke; capability easy to pass"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Write 750 as `rwx`.",
+            "Which is easier to revoke, an ACL entry or a capability?"
+          ],
+          "answers": [
+            "`rwxr-x---`",
+            "An ACL entry: the owner edits one list. Copies of a capability may be anywhere."
+          ],
+          "notes": "~5 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "User authentication",
+      "topics": "3.9",
+      "objectives": [
+        "Name the three factors and the attacks on passwords",
+        "Explain salts and slow hashes",
+        "Calculate password-guessing time and biometric FAR/FRR",
+        "Describe TOTP and Kerberos"
+      ],
+      "notes": "Session 8 of 10 (60 min). Today: how the OS knows who is asking. Write T = N / R on the board and leave it there. Lab 4 (authentication) follows this session.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.8",
+          "questions": [
+            "Write mode 640 as `rwx`.",
+            "Who reads an ACL, and who holds a capability?"
+          ],
+          "answers": [
+            "`rw-r-----`",
+            "An ACL is stored with the object and read by the OS when the object is used. A capability is held by the subject (user or process)."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "concept",
+          "title": "Three kinds of factor",
+          "tag": "3.9 · Definition",
+          "points": [
+            "Something you **know**: password, PIN",
+            "Something you **have**: card, token, phone",
+            "Something you **are**: fingerprint, face, voice",
+            "Two or more kinds: **multi-factor**",
+            "**Offline** guessing (stolen hashes) skips lockout"
+          ],
+          "lead": "If an attacker logs in as the teacher, the permission bits work perfectly, for the attacker",
+          "split": 0.9,
+          "notes": "~5 min. Every protection in 3.6-3.8 depends on knowing who is asking. Authentication: proving a user is who they claim to be. Pfleeger's attacks on passwords: exhaustive (brute-force) search; probable passwords and passwords likely for this user (family names, birthdays); dictionary attack; finding an unprotected password list; asking the user (phishing). An online attack guesses through the login screen and is slowed by lockout; an offline attack runs on a stolen hash file as fast as the attacker's hardware allows."
+        },
+        {
+          "type": "code",
+          "title": "Salted slow hashes",
+          "tag": "3.9 · Storing passwords",
+          "code": "import hashlib, hmac\n\ndef store(password, salt):\n    return hashlib.pbkdf2_hmac(\"sha256\", password.encode(),\n                               salt, 100_000).hex()[:16]\n\nram  = store(\"dashain2081\", b\"ram-salt-7f3a\")\nsita = store(\"dashain2081\", b\"sita-salt-91c2\")\nprint(\"Ram :\", ram)\nprint(\"Sita:\", sita)\nagain = store(\"dashain2081\", b\"ram-salt-7f3a\")\nprint(\"login ok:\", hmac.compare_digest(again, ram))",
+          "highlight": [
+            4,
+            7,
+            8
+          ],
+          "callouts": [
+            "`Ram : deabd5def3de4aeb`",
+            "`Sita: 7c5657301c8e56ef`",
+            "`login ok: True`",
+            "Same password, different hashes"
+          ],
+          "notes": "~5 min. A salt is a random value stored with each user's hash, so equal passwords get different hashes and one precomputed table cannot crack everyone. A slow hash (PBKDF2, bcrypt, scrypt, Argon2) repeats the work so each guess costs more: line 5 repeats 100,000 times. Real systems use os.urandom(16) for the salt."
+        },
+        {
+          "type": "bigidea",
+          "title": "Strength is the attacker's work",
+          "tag": "3.9 · How long does guessing take?",
+          "statement": "**N = Cᴸ**   **H = L log₂ C**\n**T(worst) = N / R**   **T(avg) = N / 2R**",
+          "sub": "L characters from an alphabet of C; H = entropy in bits; R = guesses per second. Random passwords only.",
+          "notes": "~3 min. Common alphabets: 26 lowercase, 62 letters and digits, 95 printable characters. Each bit of entropy doubles the attacker's work. Human-chosen passwords fall to dictionaries far sooner."
+        },
+        {
+          "type": "table",
+          "title": "Comparing three password policies",
+          "tag": "3.9 · Example",
+          "headers": [
+            "Policy",
+            "N",
+            "H (bits)",
+            "Worst case"
+          ],
+          "rows": [
+            [
+              "8 lowercase",
+              "26⁸ = 2.088 × 10¹¹",
+              "37.6",
+              "20.9 s"
+            ],
+            [
+              "8 letters + digits",
+              "62⁸ = 2.183 × 10¹⁴",
+              "47.6",
+              "21,834 s ≈ 6.1 h"
+            ],
+            [
+              "12 printable",
+              "95¹² = 5.404 × 10²³",
+              "78.8",
+              "≈ 1.7 million years"
+            ],
+            [
+              "6-digit PIN, online",
+              "10⁶ at 480 a day",
+              "—",
+              "2,083 days ≈ 5.7 years"
+            ]
+          ],
+          "reveal": true,
+          "lead": "Stolen fast, unsalted hashes; R = 10¹⁰ guesses per second",
+          "notes": "~7 min. Before each row, the class estimates. Row 1 on average: 10.4 s. 10^10 per second is a teaching figure of the right size for graphics cards. Last row: lockout and slow hashes change R; length changes N."
+        },
+        {
+          "type": "activity",
+          "title": "Interactive: password guessing",
+          "tag": "3.9 · password-guessing.html",
+          "mode": "class",
+          "minutes": 10,
+          "steps": [
+            "Lowercase, length 8, rate 10¹⁰/s: **predict** the worst case.",
+            "Predict again: add **uppercase and digits**.",
+            "Predict again: **4 more lowercase** characters instead.",
+            "Switch the rate to **480 per day** and predict."
+          ],
+          "notes": "~10 min. Expected: about 21 s. Upper and digits (62^8): about 6.1 hours. 12 lowercase: 26^12 ≈ 9.5 × 10^16, about 9.5 × 10^6 s, roughly 110 days, so the 4 extra characters help more. At 480 a day even 8 lowercase takes far longer than a lifetime: lockout changes R."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 3",
+          "question": "A site adds a unique random salt to each user's fast SHA-256 hash. An attacker steals the file and wants only Ram's password. What has the salt changed?",
+          "options": [
+            "Guessing is now impossible",
+            "Each guess now costs 100,000 times more",
+            "One precomputed table no longer cracks everyone, but guessing Ram's password alone is just as fast",
+            "Nothing, because the salt is stored in the file"
+          ],
+          "answer": "C",
+          "explain": "A salt changes *which* table works. Only a slow hash changes R.",
+          "notes": "~5 min. Vote, pairs discuss, vote again. A: salt treated as encryption. B: salt mixed up with a slow hash. D: they think a salt works only if secret. Point at T = N / R on the board."
+        },
+        {
+          "type": "bigidea",
+          "title": "Biometrics give a score, not yes/no",
+          "tag": "3.9 · Biometrics",
+          "statement": "Accept if score ≥ **threshold**. **FAR**: impostors wrongly accepted. **FRR**: genuine users wrongly rejected.",
+          "sub": "Raise the threshold: FAR down, FRR up. Equal error rate (EER): where they are equal.",
+          "notes": "~2 min. A higher threshold is a stricter guard: fewer strangers get in, more residents are turned away."
+        },
+        {
+          "type": "table",
+          "title": "Choosing a fingerprint threshold",
+          "tag": "3.9 · Example",
+          "headers": [
+            "Threshold",
+            "Genuine rejected",
+            "FRR",
+            "Impostors accepted",
+            "FAR"
+          ],
+          "rows": [
+            [
+              "60",
+              "58",
+              "10%",
+              "61, 70",
+              "20%"
+            ],
+            [
+              "72",
+              "58, 69, 63",
+              "30%",
+              "none",
+              "0%"
+            ]
+          ],
+          "reveal": true,
+          "lead": "Genuine: 92 88 75 81 58 95 69 85 90 63 · Impostor: 12 35 61 28 44 52 19 70 31 40",
+          "caption": "Hostel door: a stranger inside is worse than a retry, so choose **72**.",
+          "notes": "~6 min. Students count from the lead line before each row appears. Ask at the end: which threshold for a hostel door? (72: letting in a stranger is worse than making a resident try again.)"
+        },
+        {
+          "type": "code",
+          "title": "TOTP: a code that expires",
+          "tag": "3.9 · Tokens",
+          "code": "import hashlib, hmac, struct\n\ndef totp(secret, unix_time, digits=8, step=30):\n    counter = unix_time // step          # the 30-second window\n    mac = hmac.new(secret, struct.pack(\">Q\", counter),\n                   hashlib.sha1).digest()\n    start = mac[-1] & 0x0F               # dynamic truncation\n    code = int.from_bytes(mac[start:start + 4], \"big\")\n    code &= 0x7FFFFFFF\n    return str(code % 10 ** digits).zfill(digits)\n\nkey = b\"12345678901234567890\"            # RFC 6238 test key\nprint(totp(key, 59), totp(key, 59, digits=6),\n      totp(key, 89, digits=6))",
+          "highlight": [
+            4,
+            5
+          ],
+          "callouts": [
+            "`94287082 287082 359152`",
+            "Matches RFC 6238 test value",
+            "HMAC of the 30-second window"
+          ],
+          "notes": "~3 min. Time-based one-time password, used by authenticator apps: an HMAC (keyed hash, Unit 2) of the current 30-second window under a secret shared by phone and server. A stolen code expires within seconds, and the secret never crosses the network."
+        },
+        {
+          "type": "diagram",
+          "title": "Kerberos: tickets instead of passwords",
+          "tag": "3.9 · Figure 3.12",
+          "mermaid": "sequenceDiagram\n  participant U as User's PC\n  participant AS as Auth Server\n  participant TGS as Ticket-Granting Server\n  participant S as File server\n  U->>AS: I am ram\n  AS-->>U: TGT + session key\n  U->>TGS: TGT + authenticator\n  TGS-->>U: Service ticket\n  U->>S: Service ticket + authenticator\n  S-->>U: Access granted",
+          "caption": "The AS reply is sealed with a key from Ram's password: the password never travels.",
+          "notes": "~4 min. KDC = Authentication Server + Ticket-Granting Server. A ticket is encrypted with a server's secret key and says 'this user may use this server until this time', with a fresh session key. The TGT gives single sign-on all day. Each authenticator carries a timestamp, so a copied ticket cannot be replayed later; hence synchronized clocks."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Factors: know, have, are",
+            "Salt stops tables; slow hash changes **R**",
+            "T = N / R with N = Cᴸ",
+            "Higher threshold: FAR down, FRR up",
+            "TOTP and Kerberos: no password on the wire"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "What does a salt stop?",
+            "Raising a biometric threshold moves FAR and FRR which way?"
+          ],
+          "answers": [
+            "One precomputed table (or one guess) cracking every user at once; equal passwords no longer share a hash.",
+            "FAR goes down, FRR goes up."
+          ],
+          "notes": "~4 min. Collect the slips. Lab 4 brief: password storage using the 3.9 code, or the Kerberos realm on the lab VMs (set it up before class; the notes give no Kerberos commands)."
+        }
+      ]
+    },
+    {
+      "title": "Policies and models",
+      "topics": "3.10, 3.11",
+      "objectives": [
+        "Contrast MAC and DAC, and decide 'dominates' for two labels",
+        "Apply Clark-Wilson, separation of duty and Chinese Wall",
+        "Decide accesses under Bell-LaPadula and Biba"
+      ],
+      "notes": "Session 9 of 10 (60 min). Today: saying exactly what 'secure' means (policies), then stating it mathematically (models). Draw one vertical arrow on the board for BLP vs Biba.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.9",
+          "questions": [
+            "Explain how a salt defeats a precomputed table but does not slow down guessing one user's password.",
+            "A face-recognition system has FAR 1% and FRR 15%. Customers complain. Raise or lower the threshold? What is the cost?",
+            "Why does Kerberos include a timestamp in each authenticator?"
+          ],
+          "answers": [
+            "Each hash depends on its own salt, so one table cannot serve all. To guess one user, the attacker hashes each guess with that stored salt at full speed.",
+            "Lower it (complaints are false rejections). The cost: FAR rises, more impostors accepted.",
+            "So a copied ticket and authenticator cannot be replayed later; this needs synchronized clocks."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "compare",
+          "title": "Who decides: the system or the owner?",
+          "tag": "3.10 · Definition",
+          "left": {
+            "heading": "Mandatory (MAC)",
+            "points": [
+              "System enforces **central rules**",
+              "Owners cannot change them",
+              "Army, intelligence"
+            ]
+          },
+          "right": {
+            "heading": "Discretionary (DAC)",
+            "points": [
+              "The **owner** decides",
+              "Unix bits, ACLs (3.8)",
+              "Most desktops"
+            ]
+          },
+          "notes": "~3 min. A security policy states which subjects may access which objects, in which ways. A trusted system is one we have convincing evidence meets its policy. An army and a bank mean different things by 'safe'."
+        },
+        {
+          "type": "concept",
+          "title": "Military policy: rank and compartments",
+          "tag": "3.10 · Military security policy",
+          "points": [
+            "Unclassified < restricted < confidential < secret < top secret",
+            "**Compartments** (Nuclear, Crypto): need-to-know",
+            "Object: **classification**; person: **clearance**",
+            "Read only if clearance **dominates**: rank ≥ and all compartments"
+          ],
+          "split": 0.9,
+          "notes": "~4 min. Ask (3.10 check Q1): a clerk with (Secret, {Crypto}) asks to read (Confidential, {Nuclear}). Allowed? (Denied: rank is high enough but Crypto does not include Nuclear; no need-to-know.)"
+        },
+        {
+          "type": "table",
+          "title": "Commercial policies protect integrity",
+          "tag": "3.10 · Commercial security policies",
+          "headers": [
+            "Term",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "CDI",
+              "Constrained data item: must stay correct"
+            ],
+            [
+              "UDI",
+              "Unconstrained data item: unchecked input"
+            ],
+            [
+              "TP",
+              "Certified transformation procedure: the only way to change CDIs"
+            ],
+            [
+              "IVP",
+              "Integrity verification procedure: confirms CDIs are valid"
+            ],
+            [
+              "Triple",
+              "(user, TP, CDIs): access is given this way"
+            ],
+            [
+              "Separation of duty",
+              "Raise order, approve, pay: three people"
+            ]
+          ],
+          "lead": "**Clark-Wilson** (1987): well-formed transactions",
+          "notes": "~5 min. Businesses care less about secrecy levels and more about correct accounts and conflicts of interest. In Clark-Wilson different people certify, run and audit TPs. Ask (3.10 check Q2): why may a user not edit a CDI with a text editor? (It is not a certified TP, so it could leave the data invalid.)"
+        },
+        {
+          "type": "table",
+          "title": "A consultant behind the Chinese Wall",
+          "tag": "3.10 · Example",
+          "headers": [
+            "Request",
+            "Decision",
+            "Why"
+          ],
+          "rows": [
+            [
+              "Read Himal Bank",
+              "Allowed",
+              "Nothing read in the bank class"
+            ],
+            [
+              "Read Everest Telecom",
+              "Allowed",
+              "Different class, nothing read there"
+            ],
+            [
+              "Read Sagar Bank",
+              "**Denied**",
+              "Competitor of Himal Bank, already read"
+            ],
+            [
+              "Read Himal Bank again",
+              "Allowed",
+              "Same company she chose"
+            ],
+            [
+              "Write to Everest Telecom",
+              "**Denied**",
+              "Has read unsanitized data of another company"
+            ]
+          ],
+          "reveal": true,
+          "lead": "Banks: Himal, Sagar · Telecoms: Everest, Gandaki (Figure 3.13)",
+          "notes": "~7 min. Chinese Wall (Brewer and Nash, 1989): each company's data is a company dataset; competing companies form a conflict-of-interest class. Before each row the class decides. The rule depends on access history. Clients are fictional."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: a second consultant",
+          "tag": "3.10 · Try it",
+          "mode": "pairs",
+          "minutes": 3,
+          "task": "A new consultant reads **Gandaki Mobile**, then asks for **Everest Telecom**, then **Sagar Bank**, then **Himal Bank**. Decide each request.",
+          "notes": "~3 min. Answer: Gandaki: first telecom read, allowed. Everest: competitor of Gandaki, denied. Sagar: first bank read, allowed. Himal: competitor of Sagar, denied."
+        },
+        {
+          "type": "concept",
+          "title": "Labels form a lattice",
+          "tag": "3.11 · Figure 3.14",
+          "points": [
+            "a **dominates** b: rank ≥ and compartments ⊇",
+            "**Incomparable**: neither dominates",
+            "(Secret, {Nuclear}) vs (Secret, {Crypto})",
+            "A *partial* order, not a list"
+          ],
+          "mermaid": "flowchart BT\n  L[Secret, none] --> N[Secret, Nuclear]\n  L --> C[Secret, Crypto]\n  N --> NC[Secret, Nuclear and Crypto]\n  C --> NC",
+          "notes": "~3 min. A model states a policy mathematically so designers can prove the system never reaches an insecure state. Incomparable labels: think of two keys, a Nuclear key and a Crypto key; a Secret officer with one key cannot open a Secret box that needs the other."
+        },
+        {
+          "type": "table",
+          "title": "Bell-LaPadula and Biba",
+          "tag": "3.11 · Models",
+          "headers": [
+            "Model",
+            "Protects",
+            "Read rule",
+            "Write rule"
+          ],
+          "rows": [
+            [
+              "Bell-LaPadula (1973)",
+              "Confidentiality",
+              "No read **up**",
+              "No write **down**"
+            ],
+            [
+              "Biba (1977)",
+              "Integrity",
+              "No read **down**",
+              "No write **up**"
+            ]
+          ],
+          "caption": "BLP: secrets never sink. Biba: dirt never rises.",
+          "notes": "~2 min. Derive from the arrow on the board. BLP: simple security property (no read up) and *-property (no write down); the *-property stops a Trojan in a Secret session copying data into an Unclassified file. Biba: simple integrity property (no read down) and *-integrity property (no write up). Pfleeger states the Biba rules with the write rule first; accept either name if the rule is right."
+        },
+        {
+          "type": "code",
+          "title": "Checking both models in code",
+          "tag": "3.11 · Python",
+          "code": "LEVELS = [\"Unclassified\", \"Restricted\", \"Confidential\",\n          \"Secret\", \"Top Secret\"]\ndef dominates(a, b):\n    return (LEVELS.index(a[0]) >= LEVELS.index(b[0])\n            and set(a[1]) >= set(b[1]))\ndef blp(s, o, op):      # Bell-LaPadula: confidentiality\n    return dominates(s, o) if op == \"read\" else dominates(o, s)\ndef biba(s, o, op):     # Biba: integrity\n    return dominates(o, s) if op == \"read\" else dominates(s, o)\nmajor = (\"Secret\", {\"Nuclear\"})\nfor obj, op in [((\"Confidential\", set()), \"read\"),\n                ((\"Top Secret\", {\"Nuclear\"}), \"read\"),\n                ((\"Confidential\", set()), \"write\"),\n                ((\"Secret\", {\"Crypto\"}), \"read\")]:\n    print(f\"{op:5} {obj[0]:12} {sorted(obj[1])!s:12} \"\n          f\"BLP: {blp(major, obj, op)!s:5}  \"\n          f\"Biba: {biba(major, obj, op)}\")",
+          "highlight": [
+            7,
+            9
+          ],
+          "callouts": [
+            "`read Confidential []`: BLP True, Biba False",
+            "`read Top Secret [Nuclear]`: False, True",
+            "`write Confidential []`: False, True",
+            "`read Secret [Crypto]`: **False, False**"
+          ],
+          "notes": "~5 min. Run it. Discuss line 4 of the output: the labels are incomparable (the major lacks Crypto, the object lacks Nuclear), so both models forbid. BLP and Biba give opposite answers whenever the labels are comparable and different. A system that needs both secrecy and integrity uses two separate labels per object."
+        },
+        {
+          "type": "activity",
+          "title": "Interactive: security models",
+          "tag": "3.11 · security-models.html",
+          "mode": "class",
+          "minutes": 10,
+          "steps": [
+            "Subject (Secret, {Nuclear}), object (Confidential, {}).",
+            "**Predict** BLP and Biba for read and for write.",
+            "Remove Nuclear from the subject; add Crypto to the object.",
+            "**Predict** again, then check."
+          ],
+          "notes": "~10 min. First setting: read BLP allows, Biba forbids; write BLP forbids, Biba allows. Second setting: subject (Secret, {}), object (Confidential, {Crypto}). The subject's rank is higher but it lacks Crypto, and the object's rank is lower: neither dominates, the labels are incomparable. BLP read and write: denied. Biba read and write: denied. All four denied."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 4",
+          "question": "A major with label (Secret, {Nuclear}) asks to read a file labelled (Secret, {Crypto}). What do BLP and Biba decide?",
+          "options": [
+            "BLP allows, because the ranks are equal",
+            "BLP denies, Biba allows",
+            "Both deny, because the labels are incomparable",
+            "Both allow, because no write is involved"
+          ],
+          "answer": "C",
+          "explain": "Neither label includes the other's compartment, so neither dominates. Both models need dominance.",
+          "notes": "~8 min. Vote, pairs discuss, vote again. A: ranks only, compartments ignored. B: they assume the two models always give opposite answers. D: they think only writes are controlled. Homework: the 3.11 'Your turn: Bell-LaPadula decisions' (clerk (Confidential, {Crypto}); answers: (a) read (Unclassified, {}): BLP allows, Biba forbids; (b) write (Secret, {Crypto}): BLP allows, Biba forbids; (c) write (Confidential, {}): BLP forbids, Biba allows)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "MAC: central rules; DAC: owner decides",
+            "Clark-Wilson: only certified TPs change CDIs",
+            "Chinese Wall: decisions use **history**",
+            "BLP: no read up, no write down",
+            "Biba: no read down, no write up"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "State \"no read up, no write down\" and say which model it is.",
+            "Why does Chinese Wall need history?"
+          ],
+          "answers": [
+            "Bell-LaPadula: read only if your label dominates the object's; write only if the object's label dominates yours.",
+            "What a person may read depends on which companies they have already read in each conflict class."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "Trusted OS design, assurance, examples",
+      "topics": "3.12-3.14",
+      "objectives": [
+        "State the reference monitor's properties and define the TCB",
+        "Apply Saltzer-Schroeder design principles",
+        "Read TCSEC classes and Common Criteria EALs",
+        "Map the unit onto SELinux and Windows"
+      ],
+      "notes": "Session 10 of 10 (60 min). Today: enforcing the policy (reference monitor, TCB), getting evidence (assurance), real systems, then the case-study activity (practice Q14). Groups of three.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall 3.11",
+          "questions": [
+            "State the two Bell-LaPadula rules.",
+            "State the two Biba rules.",
+            "Give one incomparable pair of labels."
+          ],
+          "answers": [
+            "No read up (simple security property); no write down (*-property).",
+            "No read down; no write up.",
+            "(Secret, {Nuclear}) and (Secret, {Crypto})."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "concept",
+          "title": "The reference monitor",
+          "tag": "3.12 · Figure 3.15",
+          "points": [
+            "Checks **every** access against the policy",
+            "**Tamperproof**",
+            "**Always invoked**",
+            "**Small** enough to analyze and test",
+            "**TCB**: everything that enforces the policy"
+          ],
+          "mermaid": "flowchart TB\n  S[Subject: process] --> RM{Reference monitor}\n  P[(Policy database)] --> RM\n  RM -- allowed --> O[Object: file, memory]\n  RM -- denied --> X[Refused]\n  RM --> A[(Audit log)]",
+          "notes": "~4 min. If any part of the trusted computing base (hardware, firmware, software) fails, security fails, so keep it small. A security kernel puts all security functions in one small part below everything else; the reference monitor is its core. Rings: kernel in ring 0, applications in ring 3 on x86. With virtualization, the hypervisor is part of the TCB."
+        },
+        {
+          "type": "table",
+          "title": "Saltzer and Schroeder's design principles",
+          "tag": "3.12 · Design principles",
+          "headers": [
+            "Principle",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Least privilege",
+              "Web server as `www-data`"
+            ],
+            [
+              "Economy of mechanism",
+              "A short kernel"
+            ],
+            [
+              "Open design",
+              "Published algorithms"
+            ],
+            [
+              "Complete mediation",
+              "Check every access, every time"
+            ],
+            [
+              "Fail-safe defaults",
+              "New files private"
+            ],
+            [
+              "Separation of privilege",
+              "Two-factor login"
+            ],
+            [
+              "Least common mechanism",
+              "Fewer shared objects"
+            ],
+            [
+              "Ease of use",
+              "Clear permission dialogs"
+            ]
+          ],
+          "notes": "~5 min. Pfleeger lists these (1975) for trusted OS design. Ask for one more example of each from the class. A trusted OS also adds object reuse protection, a trusted path (Ctrl+Alt+Del) and audit."
+        },
+        {
+          "type": "table",
+          "title": "Least privilege on the college web server",
+          "tag": "3.12 · Example",
+          "headers": [
+            "Step",
+            "Change"
+          ],
+          "rows": [
+            [
+              "Start",
+              "Runs as root: an overflow gives the whole server"
+            ],
+            [
+              "Least privilege",
+              "Run as `www-data`: read pages, write only its log"
+            ],
+            [
+              "Fail-safe default",
+              "Database account may `SELECT`, not `UPDATE`"
+            ],
+            [
+              "Complete mediation",
+              "Check each request against the logged-in roll number"
+            ],
+            [
+              "Result",
+              "Overflow gives only `www-data`; TCB untouched"
+            ]
+          ],
+          "notes": "~4 min. Link to session 2's buffer overflow and 3.1's roll=17 question. 'Trusted' means we have evidence and we depend on it, not that the system is secure."
+        },
+        {
+          "type": "concept",
+          "title": "Methods of assurance",
+          "tag": "3.13 · Assurance",
+          "points": [
+            "**Testing**: works on cases tried",
+            "**Penetration testing**: real flaws, no proof of none",
+            "**Formal verification**: proof; small kernels (seL4, 2009)",
+            "**Validation**: requirements traced to code; reviews"
+          ],
+          "lead": "**Assurance**: justified confidence that a system meets its requirements",
+          "split": 0.9,
+          "notes": "~3 min. A vendor says its OS is 'military-grade secure': how can a bank that cannot read the source decide? Typical flaws found: user interface, ambiguity in the policy, incomplete mediation, generality."
+        },
+        {
+          "type": "table",
+          "title": "TCSEC (Orange Book) classes",
+          "tag": "3.13 · Evaluation criteria",
+          "headers": [
+            "Class",
+            "Name",
+            "Key requirement"
+          ],
+          "rows": [
+            [
+              "D",
+              "Minimal",
+              "Failed a higher evaluation"
+            ],
+            [
+              "C1 / C2",
+              "Discretionary / Controlled access",
+              "DAC; C2 adds audit, object reuse"
+            ],
+            [
+              "B1",
+              "Labeled security",
+              "Labels and MAC (BLP)"
+            ],
+            [
+              "B2",
+              "Structured",
+              "Formal model; covert storage channels; trusted path"
+            ],
+            [
+              "B3",
+              "Security domains",
+              "Small reference monitor; timing channels"
+            ],
+            [
+              "A1",
+              "Verified design",
+              "Formal design verification"
+            ]
+          ],
+          "notes": "~3 min. US Department of Defense, 1983, revised 1985. Europe's ITSEC (1991) separated functionality from assurance (E0-E6). Both were replaced by the Common Criteria."
+        },
+        {
+          "type": "concept",
+          "title": "Common Criteria",
+          "tag": "3.13 · Figure 3.16",
+          "points": [
+            "**PP**: needs for a type of product",
+            "**ST**: the vendor's claims",
+            "**TOE**: the product evaluated",
+            "**EAL1** functionally tested … **EAL7** formally verified"
+          ],
+          "mermaid": "flowchart TB\n  PP[Protection Profile: user needs] --> ST[Security Target: vendor claims]\n  ST --> LAB[Accredited lab tests TOE]\n  LAB --> EAL[Certificate with EAL]",
+          "notes": "~2 min. ISO/IEC 15408. Example: Product A, EAL4+ against the General Purpose OS Protection Profile; Product B, EAL6, vendor's own Security Target, no PP. Decision: first check the claims match the bank's threats, then compare EALs."
+        },
+        {
+          "type": "warning",
+          "title": "A higher EAL is not a more secure product",
+          "tag": "3.13 · Common mistake",
+          "wrong": {
+            "text": "\"**EAL7** means more secure than **EAL4**.\""
+          },
+          "right": {
+            "text": "An EAL measures the **depth of evaluation** of the claimed features. EAL7 with few claims can be less useful than EAL4 whose profile covers your threats."
+          },
+          "notes": "~2 min."
+        },
+        {
+          "type": "code",
+          "title": "SELinux: type enforcement",
+          "tag": "3.14 · SELinux (not run here)",
+          "code": "$ getenforce\nEnforcing\n$ ls -Z /var/www/html/index.html\nunconfined_u:object_r:httpd_sys_content_t:s0\n    /var/www/html/index.html\n$ ps -eZ | grep httpd\nsystem_u:system_r:httpd_t:s0   1234 ?   00:00:01 httpd",
+          "highlight": [
+            4,
+            7
+          ],
+          "callouts": [
+            "Context: user:role:**type**:level",
+            "`httpd_t` may read `httpd_sys_content_t`",
+            "Not `/etc/shadow` (`shadow_t`), even as root"
+          ],
+          "notes": "~4 min. SELinux (NSA, 2000) adds mandatory access control through type enforcement; it plugs into the Linux Security Modules hooks. The session output is marked [verify] in the notes. After a buffer overflow the web server is still httpd_t. Misconception: 'if the web server runs as root, SELinux cannot help': type enforcement is mandatory, so even root processes are limited by their type."
+        },
+        {
+          "type": "diagram",
+          "title": "A Windows access check",
+          "tag": "3.14 · Figure 3.17",
+          "mermaid": "flowchart LR\n  T[Access token: SIDs, integrity] --> SRM{Security Reference Monitor}\n  D[Security descriptor: DACL, SACL, label] --> SRM\n  SRM -- allowed --> OK[Handle granted]\n  SRM -- denied --> NO[Access denied]",
+          "caption": "Mandatory Integrity Control: Low, Medium, High, System. Lower cannot write higher: Biba's no write up.",
+          "notes": "~3 min. Each process carries an access token with the user's SID, group SIDs and privileges. Each object has a security descriptor with a DACL (who may do what) and a SACL (what to audit). A sandboxed browser tab runs at Low, so malware in it cannot change your Medium documents. UAC keeps administrators at Medium until they approve: least privilege."
+        },
+        {
+          "type": "table",
+          "title": "Three real systems",
+          "tag": "3.14 · Comparison",
+          "headers": [
+            "Feature",
+            "Multics",
+            "SELinux",
+            "Windows"
+          ],
+          "rows": [
+            [
+              "Access control",
+              "ACLs, rings",
+              "DAC + MAC types",
+              "DACLs + integrity levels"
+            ],
+            [
+              "Model",
+              "Rings, segments",
+              "Type enforcement; optional BLP",
+              "Biba-like no write up"
+            ],
+            [
+              "Reference monitor",
+              "Ring 0 supervisor",
+              "LSM hooks",
+              "Security Reference Monitor"
+            ],
+            [
+              "Use today",
+              "Historical",
+              "Servers, Android",
+              "Desktops, Active Directory"
+            ]
+          ],
+          "notes": "~3 min. Multics (from 1965) introduced rings, segments and file ACLs; Unix grew from it. Mapping example: policy (central MAC file vs owners' DACLs), model, reference monitor, authentication (PAM and /etc/shadow; Kerberos in a Windows domain)."
+        },
+        {
+          "type": "activity",
+          "title": "Groups: the municipality tax website",
+          "tag": "Practice Q14",
+          "mode": "groups",
+          "minutes": 17,
+          "steps": [
+            "(a) Rs 50 paid for Rs 5,000 tax by editing the web address",
+            "(b) Crash on a **300-character** upload file name",
+            "(c) Stolen hashes: unsalted, fast, **8 lowercase**",
+            "(d) The website runs as **root**",
+            "Think 3 min; group 9 min (Unit 1 term, unit term, control, section; rank fixes); share 5 min"
+          ],
+          "notes": "~15 min. Think alone (3), group (9), two groups present their ranking and the class challenges one choice (5; the last 2 minutes run onto the next slide). Groups of three."
+        },
+        {
+          "type": "table",
+          "title": "Expected output",
+          "tag": "Practice Q14",
+          "headers": [
+            "Incident",
+            "Unit term",
+            "Control"
+          ],
+          "rows": [
+            [
+              "(a)",
+              "Incomplete mediation",
+              "Recompute the amount on the server (3.2)"
+            ],
+            [
+              "(b)",
+              "Buffer overflow",
+              "Bounds checks, flawfinder, canaries, ASLR (3.2, 3.5)"
+            ],
+            [
+              "(c)",
+              "Weak storage: 26⁸ in ~21 s at 10¹⁰/s",
+              "Salted slow hashes, longer policy, resets (3.9)"
+            ],
+            [
+              "(d)",
+              "Breaks least privilege",
+              "Unprivileged user; SELinux types (3.12, 3.14)"
+            ]
+          ],
+          "caption": "(a) is already in use: fix first. (d) limits every other flaw; (c)'s hashes are already stolen: reset now.",
+          "notes": "~2 min. Compare with the groups' rankings. Unit 1 terms: each incident is a vulnerability exploited by an attack; (a) breaks integrity, (b) availability, (c) confidentiality."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Reference monitor: tamperproof, always invoked, small",
+            "Keep the **TCB** small",
+            "Least privilege limits every other flaw",
+            "TCSEC D–A1; Common Criteria EAL1–7",
+            "SELinux and Windows apply the models"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Give the three properties of a reference monitor.",
+            "Does EAL7 mean \"more secure than EAL4\"?"
+          ],
+          "answers": [
+            "Tamperproof, always invoked, small enough to be analyzed and tested.",
+            "No. It means a deeper evaluation of the claimed features; first check the claims match your threats."
+          ],
+          "notes": "~4 min. Collect the slips. Set practice Q13 (trusted OS, 10 marks) as revision."
+        }
+      ]
+    }
+  ]
+}
