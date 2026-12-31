@@ -1,0 +1,1586 @@
+{
+  "unit": 4,
+  "notes": "Unit 4: Database Security. Five sessions of 60 minutes: 1 requirements, 2 reliability and two-phase update, 3 sensitive data and first inference attacks, 4 trackers and controls, 5 multilevel databases and proposals. No course lab belongs to this unit; the sqlite3 code and the two interactive pages can fill a practical slot.",
+  "map_notes": "Show the plan. Units 1-3 gave C-I-A, keyed hashes and Bell-LaPadula. This unit applies them to databases: requirements, reliability, inference, and multilevel designs.",
+  "sessions": [
+    {
+      "title": "The big picture and security requirements",
+      "topics": "4.1",
+      "objectives": [
+        "List the seven database security requirements",
+        "Give an example and a control for each",
+        "Explain the pass-through problem in auditing",
+        "Say why the OS alone cannot protect a database"
+      ],
+      "notes": "Session 1 of 5 (60 min). Today: what a database must promise, the seven requirements grouped by goal, field checks and audit triggers in sqlite3, and why the OS alone is not enough.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Before you start",
+          "questions": [
+            "A transfer of Rs 1,000 crashes after A is debited but before B is credited. What should the DBMS do on restart, and which ACID property is this?",
+            "Under Bell-LaPadula, may a user cleared for *confidential* read a *secret* file? May a *secret* user write into a *confidential* file? Give the rule for each.",
+            "Write SQL for the total `salary` of the `Accounts` department in `staff(name, dept, salary)`."
+          ],
+          "answers": [
+            "Undo the debit from A (roll back): both changes or neither. **Atomicity**.",
+            "No: \"no read up\" (simple security property). No: \"no write down\" (*-property), or secret data could leak down.",
+            "`SELECT SUM(salary) FROM staff WHERE dept = 'Accounts';`"
+          ],
+          "notes": "~5 min. Alone on paper, then compare with a neighbour. Take answers from the room. Q1 returns in session 2 (two-phase update), Q2 in session 5 (multilevel databases), Q3 in sessions 3-4 (inference)."
+        },
+        {
+          "type": "bigidea",
+          "title": "One college database, many users",
+          "tag": "The big picture",
+          "statement": "Marks, fees, scholarships and hostel fines sit in **one database**. Clerks, teachers and the statistics office each see only part of it.",
+          "sub": "The statistics office sees only totals. Can it learn one student's fine?",
+          "notes": "~3 min. Hook. Read the question and take a few guesses. Do NOT answer it. Say: keep this question; we answer it in session 3. (The answer will be: yes, with ordinary SQL.)"
+        },
+        {
+          "type": "diagram",
+          "title": "The map of Unit 4",
+          "tag": "Figure 4.1",
+          "mermaid": "mindmap\n  root((Database security))\n    Requirements\n      Integrity, auditability\n      Access control, authentication\n      Availability\n    Reliability\n      Two-phase update\n      Redundancy, recovery\n    Sensitive data\n      Five kinds of disclosure\n    Inference\n      Attacks and trackers\n      Suppression, concealment\n    Multilevel\n      Element labels\n      Polyinstantiation\n      Seven proposals",
+          "caption": "Figure 4.1: what a database must guarantee, how it survives failures, how secrets leak, and multilevel designs.",
+          "notes": "~2 min. Three questions for the unit: what must a database guarantee? How does it stay correct when the power fails? How can people learn secrets from data they are allowed to see? The last one, inference, is special to databases. Sessions: 1 requirements, 2 reliability, 3-4 sensitive data and inference, 5 multilevel databases."
+        },
+        {
+          "type": "diagram",
+          "title": "Seven requirements, grouped by goal",
+          "tag": "4.1 · Figure 4.2",
+          "mermaid": "flowchart TB\n  subgraph I[Integrity]\n    direction LR\n    P[Physical integrity] ~~~ L[Logical integrity] ~~~ E[Element integrity]\n  end\n  subgraph C[Confidentiality]\n    direction LR\n    AC[Access control] ~~~ UA[User authentication] ~~~ AU[Auditability]\n  end\n  subgraph A[Availability]\n    direction LR\n    AV[Available to authorized users]\n  end\n  I ~~~ C ~~~ A",
+          "caption": "Survive accidents, stay correct, be traceable, show only to the right people, be there when needed.",
+          "notes": "~4 min. Definitions first: a database is data stored in a structured way; a DBMS (database management system) is the program that stores it and answers requests. Pfleeger's list of security requirements: physical, logical and element integrity, auditability, access control, user authentication, availability. 'Keep the data safe' is too vague to build or test; this list is precise. Ask: which Unit 1 goals do you see? (C-I-A.)"
+        },
+        {
+          "type": "table",
+          "title": "Three kinds of integrity",
+          "tag": "4.1 · Integrity of the database",
+          "headers": [
+            "Integrity",
+            "Means",
+            "Example or control"
+          ],
+          "rows": [
+            [
+              "Physical",
+              "Survives power cut, disk, fire",
+              "Backup + change log"
+            ],
+            [
+              "Logical",
+              "One change harms no other field",
+              "Roll no. changed in marks too"
+            ],
+            [
+              "Element",
+              "Each value (cell) is correct",
+              "Field checks, change log"
+            ]
+          ],
+          "notes": "~4 min. An element is one cell of a table. Field checks ask: is the value in range and in the right format? Backup = a copy stored elsewhere; change log = every change since the backup. Ask: a fee of Rs -500 breaks which one? (Element integrity.)"
+        },
+        {
+          "type": "concept",
+          "title": "Auditability and the pass-through problem",
+          "tag": "4.1 · Auditability",
+          "lead": "An **audit trail** records who read or changed which data, and when",
+          "points": [
+            "\"Average fine\" **reads every record**",
+            "It returns **one number**",
+            "Log every record: the log is huge",
+            "Log only the result: hides what was touched"
+          ],
+          "mermaid": "flowchart TB\n  Q[Query: average fine] --> R1[record 1]\n  Q --> R2[record 2]\n  Q --> R3[... record 10]\n  R1 --> A[One answer]\n  R2 --> A\n  R3 --> A",
+          "notes": "~3 min. Pfleeger's pass-through problem. The query passes through many records but returns one number. Ask: what should the audit trail store for 'average fine'? There is no perfect answer: either a huge log or a log that hides what the query touched. This matters again in session 3: averages can leak one person's value."
+        },
+        {
+          "type": "table",
+          "title": "Access control, authentication, availability",
+          "tag": "4.1 · Requirements",
+          "headers": [
+            "Requirement",
+            "Means",
+            "Why harder in a database"
+          ],
+          "rows": [
+            [
+              "Access control",
+              "Who may read or change what",
+              "Millions of elements; values combine"
+            ],
+            [
+              "User authentication",
+              "Proves who the user is",
+              "DBMS is a program: own login"
+            ],
+            [
+              "Availability",
+              "Data there when needed",
+              "Others wait during an update"
+            ]
+          ],
+          "notes": "~4 min. Stress the authentication point: the DBMS runs as an ordinary program on the operating system, so the OS login is not enough. Availability vs integrity: while one user updates a record, others must wait."
+        },
+        {
+          "type": "code",
+          "title": "Field check and audit trigger in sqlite3",
+          "tag": "4.1 · Code",
+          "code": "import sqlite3\n\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"\"\"\nCREATE TABLE marks(roll INTEGER PRIMARY KEY,\n    subject TEXT NOT NULL,\n    score INTEGER CHECK (score BETWEEN 0 AND 60));\nCREATE TABLE audit(roll INTEGER, old INTEGER, new INTEGER);\n-- every change of a score is written to audit automatically\nCREATE TRIGGER log_change AFTER UPDATE OF score ON marks\nBEGIN\n  INSERT INTO audit VALUES (OLD.roll, OLD.score, NEW.score);\nEND;\nINSERT INTO marks VALUES (17, 'Information Security', 54);\n\"\"\")",
+          "highlight": [
+            7,
+            10,
+            11,
+            12,
+            13
+          ],
+          "callouts": [
+            "`CHECK`: a field check, score 0 to 60",
+            "**Trigger**: code the DBMS runs on every change",
+            "Old and new score go to `audit`"
+          ],
+          "notes": "~3 min. Run live. sqlite3 is the small database built into Python. A CHECK constraint does field checking. A trigger is code the DBMS runs automatically when a table changes; this one keeps an audit trail."
+        },
+        {
+          "type": "code",
+          "title": "Predict each line before we run it",
+          "tag": "4.1 · Code",
+          "code": "try:\n    db.execute(\"UPDATE marks SET score = 95 WHERE roll = 17\")\nexcept sqlite3.IntegrityError as e:\n    print(\"rejected:\", e)\n\ndb.execute(\"UPDATE marks SET score = 56 WHERE roll = 17\")\nprint(\"marks:\", db.execute(\"SELECT * FROM marks\").fetchall())\nprint(\"audit:\", db.execute(\"SELECT * FROM audit\").fetchall())",
+          "highlight": [
+            2,
+            6
+          ],
+          "callouts": [
+            "Line 2 tries score **95**",
+            "Line 6 tries score **56**",
+            "What do the three `print` lines show?"
+          ],
+          "notes": "~4 min. Ask the class to write down each output line before you run it. Hint: which update passes the CHECK? How many rows will audit have? Take predictions, then run."
+        },
+        {
+          "type": "code",
+          "title": "What the program prints",
+          "tag": "4.1 · Output",
+          "code": "rejected: CHECK constraint failed: score BETWEEN 0 AND 60\nmarks: [(17, 'Information Security', 56)]\naudit: [(17, 54, 56)]",
+          "highlight": [
+            1,
+            3
+          ],
+          "callouts": [
+            "95 never reaches the table",
+            "The audit table has **one** row",
+            "Real trails also store user and time"
+          ],
+          "notes": "~3 min. Compare with predictions. The impossible score 95 is rejected; the valid change 54 to 56 is logged with old and new values. A rejected update is not logged, because it never happened."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: matching problems to requirements",
+          "tag": "4.1 · Example",
+          "mode": "pairs",
+          "minutes": 8,
+          "steps": [
+            "A clerk types a fee of **Rs −500**.",
+            "A fire destroys the server and its **only copy**.",
+            "Nobody can say **who changed** a student's marks.",
+            "A student logs in with a **teacher's password**.",
+            "For each: which requirement breaks? Which control?"
+          ],
+          "notes": "~8 min. Pairs, 6 min, then take answers from two or three pairs. Notes closed. Answers on the next slide."
+        },
+        {
+          "type": "table",
+          "title": "Check: problems and requirements",
+          "tag": "4.1 · Example",
+          "headers": [
+            "Problem",
+            "Requirement broken",
+            "Control"
+          ],
+          "rows": [
+            [
+              "Fee of Rs −500",
+              "Element integrity",
+              "Field check (`CHECK`)"
+            ],
+            [
+              "Fire, only copy lost",
+              "Physical integrity",
+              "Off-site backup + change log"
+            ],
+            [
+              "Who changed the marks?",
+              "Auditability",
+              "Audit trail (trigger)"
+            ],
+            [
+              "Teacher's password used",
+              "User authentication",
+              "Two-factor login (Unit 1)"
+            ]
+          ],
+          "notes": "~2 min. Compare with the pairs. For the last row: access control then used the wrong identity, so authentication is the root problem."
+        },
+        {
+          "type": "warning",
+          "title": "The OS protecting the files is not enough",
+          "tag": "4.1 · Common mistake",
+          "wrong": {
+            "text": "\"If the operating system protects the database files, the database is **secure**.\""
+          },
+          "right": {
+            "text": "The OS sees **one file**. It cannot let a clerk read fees but not marks, or stop users **combining allowed totals**."
+          },
+          "notes": "~6 min. Before showing the right side, ask: what can the OS not express? Collect ideas: rights per table, row, column or element; different users inside one DBMS account; stopping inference. The last one is sessions 3-4."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: 4.1 check Q2",
+          "tag": "4.1 · Check",
+          "mode": "pairs",
+          "minutes": 3,
+          "task": "Why can a DBMS not rely only on the operating system for user authentication and access control?",
+          "notes": "~3 min. Expected: the DBMS runs as an ordinary program, so the OS sees the database as one file. The OS cannot control access to tables, rows or elements, or recognize inference. So the DBMS needs its own authentication and fine-grained access control."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Seven requirements: **integrity** ×3, audit, access, authentication, availability",
+            "Field checks protect **element integrity**",
+            "Audit trails meet the **pass-through problem**",
+            "The DBMS needs its **own** authentication",
+            "The OS sees one file; the DBMS sees elements"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Give one example each of physical, logical and element integrity.",
+            "Why does a DBMS need its own authentication?"
+          ],
+          "answers": [
+            "Physical: data survives a fire (backup + log). Logical: a roll number changed in students is changed in marks too. Element: a score of 95 out of 60 is rejected.",
+            "It runs as an ordinary program; the OS sees one file and cannot tell DBMS users apart or control tables, rows and elements."
+          ],
+          "notes": "~5 min. Collect the slips. Read a few at the start of session 2."
+        }
+      ]
+    },
+    {
+      "title": "Reliability and integrity",
+      "topics": "4.2",
+      "objectives": [
+        "Explain the intent phase, commit flag and commit phase",
+        "Trace a two-phase update through a failure",
+        "Explain why the commit phase must copy",
+        "Name redundancy, recovery, concurrency and monitor tools"
+      ],
+      "notes": "Session 2 of 5 (60 min). Today: the two-phase update with the paper order, crashing it on the interactive page, then the other reliability tools and a sqlite3 transaction.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "4.1 check",
+          "questions": [
+            "Explain the difference between logical database integrity and element integrity with one example of each.",
+            "What is the pass-through problem in auditing?",
+            "Name the requirement a fire breaks."
+          ],
+          "answers": [
+            "Logical: the structure (change a roll number in students, also in marks). Element: each single value (95 out of 60 is an element error).",
+            "A query (an average) reads many records but returns one number: log all records and the log is huge; log only the result and it hides what was touched.",
+            "**Physical database integrity**; control: off-site backup plus change log."
+          ],
+          "notes": "~5 min. Alone, then compare. Read two or three exit slips from session 1 first if time allows."
+        },
+        {
+          "type": "bigidea",
+          "title": "Two-phase update",
+          "tag": "4.2 · Definition",
+          "statement": "**Intent phase**: prepare everything, change nothing permanent. Write the **commit flag**. **Commit phase**: make the permanent changes.",
+          "sub": "Scratch paper → a sign on the door → copy → remove the sign.",
+          "notes": "~4 min. Hook first: the store has 107 boxes of A4 paper; Accounts orders 50. The DBMS must lower the stock, charge the budget, maybe reorder, print a delivery note. Ask: what if the power fails between the first and second change? Then the definition. Reliability = runs long without failure; integrity here = data stays correct after failures and concurrent use."
+        },
+        {
+          "type": "diagram",
+          "title": "Intent phase, flag, commit phase",
+          "tag": "4.2 · Figure 4.3",
+          "mermaid": "flowchart TB\n  subgraph IP[Intent phase]\n    direction LR\n    A[Check request] --> B[Compute shadow values]\n  end\n  C{{Write commit flag}}\n  subgraph CP[Commit phase]\n    direction LR\n    D[Copy shadows to records] --> E[Remove commit flag]\n  end\n  IP --> C --> CP",
+          "caption": "Shadow values (T-stock, T-budget) are temporary copies made in the intent phase.",
+          "notes": "~4 min. Walk the figure top to bottom. Shadow values are temporary copies. Pfleeger puts the flag at the end of the intent phase in one place and as the first commit step in his example; either way it is the point of no return. Accept either in exams."
+        },
+        {
+          "type": "compare",
+          "title": "Both phases can be repeated safely",
+          "tag": "4.2 · Two-phase update",
+          "left": {
+            "heading": "Failure before the flag",
+            "points": [
+              "Nothing permanent changed",
+              "Discard the shadows",
+              "Repeat the **intent phase**"
+            ]
+          },
+          "right": {
+            "heading": "Failure after the flag",
+            "points": [
+              "Shadows are complete",
+              "Repeat the **commit phase**",
+              "Safe: it only **copies** the shadows",
+              "Recalculating \"stock − 50\" subtracts twice"
+            ]
+          },
+          "notes": "~5 min. The key idea of the session. Mobile-wallet analogy: pressing 'Pay' twice. Copying 'balance := 7,500' twice is harmless; doing 'balance - 17,500' twice is not."
+        },
+        {
+          "type": "algorithm",
+          "title": "The paper order: Accounts orders 50 boxes",
+          "tag": "4.2 · Example",
+          "steps": [
+            "Check that the commit flag is not set",
+            "Check stock: 107 ≥ 50",
+            "T-stock = 107 − 50 = 57",
+            "Cost Rs 17,500 ≤ 25,000; T-budget = Rs 7,500",
+            "57 < 100, so T-reorder = yes",
+            "Write the commit flag",
+            "Copy the three shadow values to the records",
+            "Print the delivery note for Accounts",
+            "Remove the commit flag"
+          ],
+          "points": [
+            "Steps 1-5: intent phase",
+            "Steps 6-9: commit phase",
+            "Reorder point 100, price Rs 350"
+          ],
+          "notes": "~5 min. Work it on the board, students copy. Data: stock 107 boxes, reorder point 100 (below this the store orders more), Accounts budget Rs 25,000, price Rs 350 a box. Ask for each number before writing it."
+        },
+        {
+          "type": "table",
+          "title": "Two failure cases",
+          "tag": "4.2 · Example",
+          "headers": [
+            "Power fails",
+            "Flag set?",
+            "Recovery",
+            "Stock, budget"
+          ],
+          "rows": [
+            [
+              "After step 4",
+              "No",
+              "Repeat from step 1",
+              "57, Rs 7,500"
+            ],
+            [
+              "In step 7",
+              "Yes",
+              "Repeat steps 7-9",
+              "57 (not 7), Rs 7,500"
+            ]
+          ],
+          "reveal": true,
+          "notes": "~5 min. Before each row, ask: is the flag set? What does the DBMS do? In the second case stock already shows 57 but the budget still shows Rs 25,000. Copying again gives 57; recalculating would give 7."
+        },
+        {
+          "type": "activity",
+          "title": "Crash the two-phase update",
+          "tag": "4.2 · two-phase-update.html",
+          "mode": "class",
+          "minutes": 9,
+          "steps": [
+            "Load the **Accounts order** (50 boxes).",
+            "Cut the power right after stock is copied. Predict stock and budget after **Recover**.",
+            "Cut the power before the commit flag is written. Predict again.",
+            "Tick the **faulty-design** option and repeat: what happens to stock?"
+          ],
+          "notes": "~9 min. Project interactive/two-phase-update.html. Before each Cut the power, the class writes a prediction. Expected: after the stock copy, Recover gives stock 57 and budget Rs 7,500; before the flag, nothing changed (107, Rs 25,000) and the intent phase reruns. With the faulty design (recalculate), stock goes wrong (57 − 50 = 7)."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 1",
+          "question": "In the paper order, power fails after the commit flag is written and stock has been copied (57), but before the budget is copied. What does the DBMS do on restart?",
+          "options": [
+            "Discard the shadow values and repeat the intent phase",
+            "Repeat the commit phase by copying the shadow values again",
+            "Recompute stock − 50 and budget − 17,500, then write them",
+            "Restore last night's backup"
+          ],
+          "answer": "B",
+          "explain": "The flag means the shadows are complete, so the commit phase is repeated. Copying 57 again is safe.",
+          "notes": "~7 min. Vote, pairs discuss 2 min, vote again. A: students do not see that the flag means the shadows are complete. C: they think 'redo' means 'recalculate', which sets stock to 7. D: 'a backup alone protects integrity', which loses today's changes."
+        },
+        {
+          "type": "table",
+          "title": "Other reliability tools",
+          "tag": "4.2 · Redundancy, recovery, concurrency",
+          "headers": [
+            "Tool",
+            "How it works"
+          ],
+          "rows": [
+            [
+              "Error detection codes",
+              "Parity bit or checksum; an accidental change no longer matches"
+            ],
+            [
+              "Shadow fields",
+              "A copy of an important field, to restore the old value"
+            ],
+            [
+              "Recovery",
+              "Restore the backup, then repeat logged changes"
+            ],
+            [
+              "Concurrency control",
+              "**Lock** the record: second clerk waits, reads \"0 seats\""
+            ],
+            [
+              "Monitors",
+              "Range comparison, state constraint, transition constraint"
+            ]
+          ],
+          "notes": "~2 min. Monitors: a range comparison tests limits (score 0 to 60); a state constraint describes a correct state (every roll number in marks exists in students); a transition constraint describes a correct change (stock drops only when a delivery note is printed). Misconception: a backup alone loses today's changes; recovery needs backup and log."
+        },
+        {
+          "type": "code",
+          "title": "A transaction: all statements or none",
+          "tag": "4.2 · Code",
+          "code": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"\"\"\nCREATE TABLE stock(item TEXT PRIMARY KEY,\n                   qty INTEGER CHECK (qty >= 0));\nCREATE TABLE shipments(dept TEXT, item TEXT, qty INTEGER);\nINSERT INTO stock VALUES ('A4 paper', 107);\n\"\"\")\ndef order(dept, n):\n    try:\n        with db:   # one transaction: all succeed or roll back\n            db.execute(\"INSERT INTO shipments \"\n                       \"VALUES (?, 'A4 paper', ?)\", (dept, n))\n            db.execute(\"UPDATE stock SET qty = qty - ? \"\n                       \"WHERE item = 'A4 paper'\", (n,))\n        print(f\"{dept}: shipped {n}\")\n    except sqlite3.IntegrityError:\n        print(f\"{dept}: refused, whole order rolled back\")",
+          "highlight": [
+            5,
+            11,
+            12,
+            14
+          ],
+          "callouts": [
+            "`CHECK`: stock never negative",
+            "`with db:` is one **transaction**",
+            "Insert the shipment first, then lower stock"
+          ],
+          "notes": "~2 min. A modern DBMS offers two-phase safety as a transaction: all its statements succeed or none take effect (atomicity). Note the order: the shipment row is inserted before the stock update."
+        },
+        {
+          "type": "code",
+          "title": "Is the Library's shipment row still there?",
+          "tag": "4.2 · Code",
+          "code": "order(\"Accounts\", 50)\norder(\"Library\", 80)      # 57 - 80 would be negative\nqty = db.execute(\"SELECT qty FROM stock\").fetchone()[0]\nprint(\"stock:\", qty)\nrows = db.execute(\"SELECT dept, qty FROM shipments\").fetchall()\nprint(\"shipments:\", rows)",
+          "highlight": [
+            2
+          ],
+          "callouts": [
+            "Stock is 57 after Accounts",
+            "Library asks for **80**"
+          ],
+          "notes": "~1 min. Ask: the Library's shipment row was inserted before the stock update failed. Is it still there? Take a show of hands, then run."
+        },
+        {
+          "type": "code",
+          "title": "What the program prints",
+          "tag": "4.2 · Output",
+          "code": "Accounts: shipped 50\nLibrary: refused, whole order rolled back\nstock: 57\nshipments: [('Accounts', 50)]",
+          "highlight": [
+            2,
+            4
+          ],
+          "callouts": [
+            "The `CHECK` failed on the stock update",
+            "The rollback **removed** the Library row"
+          ],
+          "notes": "~2 min. The Library's shipment row was already inserted when the stock update failed the CHECK; the rollback removed it. Stock stays 57."
+        },
+        {
+          "type": "activity",
+          "title": "Your turn: the Library order",
+          "tag": "4.2 · Try",
+          "mode": "individual",
+          "minutes": 3,
+          "steps": [
+            "Library (budget Rs 16,000) orders **40** boxes. Power fails in step 7, after stock is copied.",
+            "T-stock = 57 − 40 = ... ; cost 40 × 350 = ... ; T-budget = ...",
+            "Reorder flag set? Stock and budget after recovery?",
+            "Stock if the commit phase **recalculated** \"stock − 40\"?"
+          ],
+          "notes": "~3 min. Alone. Answers: T-stock = 17, cost Rs 14,000, T-budget Rs 2,000, reorder set (17 < 100). After recovery, stock is 17 and the budget is Rs 2,000. If the commit phase recalculated, stock would be 17 − 40 = −23."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Intent phase → **commit flag** → commit phase",
+            "Before the flag: repeat intent; after: repeat commit",
+            "The commit phase **copies**, never recalculates",
+            "Backup + log, locking, monitors add reliability",
+            "A transaction: all statements or none"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why may the commit phase be repeated safely?",
+            "Which tool stops two clerks selling the last seat?"
+          ],
+          "answers": [
+            "It only copies the complete shadow values (stock := 57); copying again gives the same result.",
+            "Concurrency control by locking: the second clerk waits, then reads 0 seats."
+          ],
+          "notes": "~5 min. Collect the slips. Read a few at the start of session 3."
+        }
+      ]
+    },
+    {
+      "title": "Sensitive data and the first inference attacks",
+      "topics": "4.3, 4.4",
+      "objectives": [
+        "Give the five reasons data is sensitive",
+        "Classify a disclosure into one of five types",
+        "Show how many bounds give an exact value",
+        "Carry out direct, count, sum and mean attacks"
+      ],
+      "notes": "Session 3 of 5 (60 min). Today: what makes data sensitive, the five kinds of disclosure, binary search on yes/no answers, then the hostel table and the first inference attacks. We answer the session 1 question.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "4.2 check",
+          "questions": [
+            "Why must the commit phase copy shadow values instead of recalculating them?",
+            "Two clerks book the last bus seat at the same moment. Which reliability tool prevents double booking, and how?",
+            "Give one range comparison and one state constraint for a hostel database."
+          ],
+          "answers": [
+            "It may be repeated after a failure. Copying (stock := 57) gives the same result; recalculating (stock − 50) subtracts again.",
+            "Concurrency control by locking: the first clerk locks the seat record; the second waits, then reads 0 seats.",
+            "Range: a fine is Rs 0 to Rs 5,000. State: every student in the fines table exists in the students table."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "bigidea",
+          "title": "ZIP code, gender, birth date",
+          "tag": "4.3 · Hook",
+          "statement": "In 2000, Latanya Sweeney showed that most people in the USA can be identified from their **ZIP code, gender and date of birth**.",
+          "sub": "None is secret. Together they point at one person.",
+          "notes": "~3 min. The notes mark this figure [verify]: check it before quoting it as an exam fact. Ask: which data must a database protect, if harmless facts together identify a person? Definition: sensitive data is data that should not be made public; disclosure is any release of information about sensitive data, even partial."
+        },
+        {
+          "type": "table",
+          "title": "What makes data sensitive",
+          "tag": "4.3 · Pfleeger's reasons",
+          "headers": [
+            "Reason",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Inherently sensitive",
+              "A patient's disease"
+            ],
+            [
+              "From a sensitive source",
+              "An informer's report"
+            ],
+            [
+              "Declared sensitive",
+              "Unpublished results"
+            ],
+            [
+              "Part of a sensitive attribute or record",
+              "The salary column"
+            ],
+            [
+              "Sensitive with earlier disclosed data",
+              "A location plus a date"
+            ]
+          ],
+          "notes": "~3 min. Ask the class for a college example of each (a student's disability record, a complaint letter, exam results before publication, the fines column, a student's room number plus a date)."
+        },
+        {
+          "type": "diagram",
+          "title": "Deciding whether to release sensitive data",
+          "tag": "4.3 · Figure 4.4",
+          "mermaid": "flowchart LR\n  R[Request] --> A{Data available?}\n  A -- no --> W[Wait]\n  A -- yes --> B{Access acceptable?}\n  B -- no --> X[Refuse]\n  B -- yes --> C{User authentic?}\n  C -- no --> X\n  C -- yes --> S[Release]",
+          "caption": "Availability of the data, acceptability of the access, assurance of authenticity.",
+          "notes": "~4 min. Three checks for each request. Available: is the data locked by an update? Acceptable: will the answer reveal something forbidden, even indirectly? Authentic: is the user who they claim? The second check is the hard one; the rest of the unit is about it."
+        },
+        {
+          "type": "table",
+          "title": "Five types of disclosure",
+          "tag": "4.3 · Types of disclosure",
+          "headers": [
+            "Type",
+            "What is released"
+          ],
+          "rows": [
+            [
+              "Exact data",
+              "The value itself"
+            ],
+            [
+              "Bounds",
+              "The value lies between two limits"
+            ],
+            [
+              "Negative result",
+              "The value is *not* something (\"fine is not zero\")"
+            ],
+            [
+              "Existence",
+              "The fact that a record or value exists"
+            ],
+            [
+              "Probable value",
+              "The value is likely, from statistics"
+            ]
+          ],
+          "notes": "~3 min. A disclosure does not have to show the exact value. Then ask the binary-search question on the next slide."
+        },
+        {
+          "type": "code",
+          "title": "How many yes/no questions to find a salary?",
+          "tag": "4.3 · Code",
+          "code": "SECRET = 47_350            # the salary the database protects\n\ndef is_at_least(x):        # only query: \"salary >= x?\"\n    return SECRET >= x\n\nlow, high, asked = 0, 100_000, 0\nwhile low < high:          # binary search: halve the range\n    mid = (low + high + 1) // 2\n    asked += 1\n    if is_at_least(mid):\n        low = mid\n    else:\n        high = mid - 1\nprint(f\"salary = {low}, found with {asked} yes/no queries\")",
+          "highlight": [
+            3,
+            8,
+            10
+          ],
+          "callouts": [
+            "Only query: \"is the salary ≥ x?\"",
+            "Each answer is a **bound**",
+            "Each answer halves the range"
+          ],
+          "notes": "~4 min. Before running, ask: how many yes/no questions to find a salary under 1 lakh (100,000)? Take guesses (students often say thousands). Then run."
+        },
+        {
+          "type": "bigidea",
+          "title": "Seventeen bounds give the exact salary",
+          "tag": "4.3 · Output",
+          "statement": "`salary = 47350, found with 17 yes/no queries`",
+          "sub": "Many bounds make an exact value: 2¹⁷ = 131,072 > 100,000.",
+          "notes": "~3 min. Security vs precision: a DBMS wants precision (release all allowed data) and security (release no sensitive data). Refusing everything is secure but useless; answering everything leaks. Real controls lie between and cost some precision."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: classify disclosures about Deepa",
+          "tag": "4.3 · Example",
+          "mode": "pairs",
+          "minutes": 5,
+          "steps": [
+            "\"Deepa's scholarship is Rs 4,000.\"",
+            "\"Every Everest hall student gets Rs 0 to Rs 5,000.\" (Deepa lives in Everest)",
+            "\"Deepa is not on the list of students with no scholarship.\"",
+            "\"There is a record for Deepa in the disciplinary table.\"",
+            "\"Nine out of ten women in Everest hall receive a scholarship.\""
+          ],
+          "notes": "~5 min. Pairs name the type of disclosure for each. Answers covered until the next slide."
+        },
+        {
+          "type": "table",
+          "title": "Check: disclosures about Deepa",
+          "tag": "4.3 · Example",
+          "headers": [
+            "Statement",
+            "Type"
+          ],
+          "rows": [
+            [
+              "Scholarship is Rs 4,000",
+              "Exact data"
+            ],
+            [
+              "Everest students get Rs 0 to 5,000",
+              "Bounds"
+            ],
+            [
+              "Not on the no-scholarship list",
+              "Negative result (not zero)"
+            ],
+            [
+              "Record in the disciplinary table",
+              "Existence"
+            ],
+            [
+              "9 out of 10 Everest women get aid",
+              "Probable value"
+            ]
+          ],
+          "notes": "~2 min. Compare. The existence row matters: she has been disciplined, even with no detail shown."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 2",
+          "question": "A clerk asks for Bikash's fine. The DBMS answers: \"Access denied: Bikash's disciplinary record is secret.\" What type of disclosure is this?",
+          "options": [
+            "Exact data",
+            "Bounds",
+            "Existence",
+            "Nothing is disclosed, because the request was refused"
+          ],
+          "answer": "C",
+          "explain": "The refusal tells the clerk that Bikash *has* a disciplinary record. This is why polyinstantiation exists (4.5).",
+          "notes": "~7 min. Vote, pairs discuss 2 min, vote again. A: confuses any fact about Bikash with the value itself. B: no limits on the fine are given. D: 'if no value is shown, nothing is disclosed'."
+        },
+        {
+          "type": "table",
+          "title": "The hostel table: ten students",
+          "tag": "4.4 · The sample database",
+          "headers": [
+            "name",
+            "gender",
+            "hall",
+            "aid",
+            "fine"
+          ],
+          "rows": [
+            [
+              "Asha",
+              "F",
+              "Annapurna",
+              "5000",
+              "0"
+            ],
+            [
+              "Bikash",
+              "M",
+              "Everest",
+              "0",
+              "400"
+            ],
+            [
+              "Chandra",
+              "M",
+              "Annapurna",
+              "3000",
+              "0"
+            ],
+            [
+              "Deepa",
+              "F",
+              "Everest",
+              "4000",
+              "100"
+            ],
+            [
+              "Eman",
+              "M",
+              "Everest",
+              "0",
+              "0"
+            ],
+            [
+              "Gita",
+              "F",
+              "Annapurna",
+              "0",
+              "300"
+            ],
+            [
+              "Hari",
+              "M",
+              "Kanchenjunga",
+              "2000",
+              "0"
+            ],
+            [
+              "Ishan",
+              "M",
+              "Everest",
+              "5000",
+              "0"
+            ],
+            [
+              "Januka",
+              "F",
+              "Kanchenjunga",
+              "0",
+              "200"
+            ],
+            [
+              "Kiran",
+              "M",
+              "Annapurna",
+              "1000",
+              "0"
+            ]
+          ],
+          "mono": [
+            3,
+            4
+          ],
+          "caption": "Name, gender and hall are public; aid (scholarship) and fine are sensitive.",
+          "notes": "~3 min. Inference = deriving sensitive data from non-sensitive data, usually from statistical queries (a count, sum or average over a group). A query's query set is the set of records its condition selects. In plain words: ask for allowed numbers, then do arithmetic. The code that builds this table is in the notes; run the blocks in order in one file."
+        },
+        {
+          "type": "code",
+          "title": "stat(): a statistics-only interface",
+          "tag": "4.4 · Code",
+          "code": "N = db.execute(\"SELECT COUNT(*) FROM students\").fetchone()[0]\n\ndef stat(expr, where, n=0):\n    \"\"\"Answer, unless the query set size is outside n..N-n.\"\"\"\n    # teaching only: never paste user input into SQL text\n    k = db.execute(f\"SELECT COUNT(*) FROM students \"\n                   f\"WHERE {where}\").fetchone()[0]\n    if not n <= k <= N - n:\n        return f\"refused (query set {k})\"\n    return db.execute(f\"SELECT {expr} FROM students \"\n                      f\"WHERE {where}\").fetchone()[0]\n\nprint(\"N =\", N)",
+          "highlight": [
+            3,
+            8,
+            9
+          ],
+          "callouts": [
+            "N = 10 records",
+            "Refuses if size k is outside **n to N − n**",
+            "Default n = 0: answers everything"
+          ],
+          "notes": "~3 min. The statistics office uses only stat(). With n = 0 it answers every query; session 4 sets n = 2. The comment matters: we type 'where' ourselves; never paste user input into SQL text."
+        },
+        {
+          "type": "code",
+          "title": "Direct attack and count attack",
+          "tag": "4.4 · Direct and indirect attacks",
+          "code": "# Direct attack: a condition that only one record satisfies\nC = \"hall = 'Kanchenjunga' AND gender = 'F'\"\nprint(stat(\"SUM(fine)\", C))\n\n# Count attack: \"how many ... were fined?\" gives 0 or 1\nprint(stat(\"COUNT(*)\", C + \" AND fine > 0\"))",
+          "highlight": [
+            2,
+            3,
+            6
+          ],
+          "callouts": [
+            "Prints **200**: Januka's fine",
+            "Prints **1**: she was fined",
+            "Only Januka is a woman in Kanchenjunga"
+          ],
+          "notes": "~3 min. A direct attack uses a query set of one record, so the 'statistic' is that record's value. An indirect attack combines sums, counts, means or medians. The count attack: a count of 1 says she was fined."
+        },
+        {
+          "type": "table",
+          "title": "A harmless-looking summary table: sum attack",
+          "tag": "4.4 · Sum attack",
+          "headers": [
+            "hall",
+            "gender",
+            "COUNT(*)",
+            "SUM(aid)"
+          ],
+          "rows": [
+            [
+              "Annapurna",
+              "F",
+              "2",
+              "5000"
+            ],
+            [
+              "Annapurna",
+              "M",
+              "2",
+              "4000"
+            ],
+            [
+              "Everest",
+              "F",
+              "1",
+              "4000"
+            ],
+            [
+              "Everest",
+              "M",
+              "3",
+              "5000"
+            ],
+            [
+              "Kanchenjunga",
+              "F",
+              "1",
+              "0"
+            ],
+            [
+              "Kanchenjunga",
+              "M",
+              "1",
+              "2000"
+            ]
+          ],
+          "mono": [
+            2,
+            3
+          ],
+          "highlight_rows": [
+            2,
+            4,
+            5
+          ],
+          "caption": "Each cell with count 1 prints one student's scholarship.",
+          "notes": "~2 min. Output of SELECT hall, gender, COUNT(*), SUM(aid) ... GROUP BY hall, gender. Ask: whose aid is in each highlighted row? (Deepa 4,000; Januka 0; Hari 2,000.)"
+        },
+        {
+          "type": "code",
+          "title": "Mean attack: two groups differ by one person",
+          "tag": "4.4 · Mean attack",
+          "code": "n = 2                     # refuse query sets smaller than 2\nE = \"hall = 'Everest'\"\nEM = \"hall = 'Everest' AND gender = 'M'\"\navg_all = stat(\"AVG(aid)\", E, n)\ncnt_all = stat(\"COUNT(*)\", E, n)\navg_m, cnt_m = stat(\"AVG(aid)\", EM, n), stat(\"COUNT(*)\", EM, n)\nprint(f\"Everest: mean {avg_all:.2f} x {cnt_all}\"\n      f\" = {avg_all * cnt_all:.0f}\")\nprint(f\"Everest men: mean {avg_m:.2f} x {cnt_m}\"\n      f\" = {avg_m * cnt_m:.0f}\")\nprint(f\"Everest women (only Deepa): \"\n      f\"{avg_all * cnt_all - avg_m * cnt_m:.0f}\")",
+          "highlight": [
+            1,
+            11,
+            12
+          ],
+          "callouts": [
+            "Everest: 2250.00 × 4 = 9000",
+            "Everest men: 1666.67 × 3 = 5000",
+            "Deepa: 9000 − 5000 = **4000**",
+            "Both sets passed n = 2"
+          ],
+          "notes": "~4 min. Mean × count = sum. Both query sets (4 and 3 students) passed the size rule n = 2, yet the difference revealed Deepa's scholarship. Return to the session 1 question: can the statistics office learn one student's fine? Yes, with ordinary SQL. Median attack and linear system vulnerability: mention only (notes 4.4)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Harmless facts together can identify a person",
+            "Five disclosures: exact, bounds, negative, existence, probable",
+            "17 yes/no bounds give an exact salary",
+            "**Inference**: allowed statistics + arithmetic",
+            "Direct, count, sum and mean attacks"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Classify \"9 out of 10 women in Everest hall get aid\".",
+            "How did the mean attack find Deepa's aid when both groups had 3 or more students?"
+          ],
+          "answers": [
+            "Probable value: Deepa probably gets aid.",
+            "Mean × count gives each sum (9000 and 5000); the groups differ only by Deepa, so 9000 − 5000 = 4000."
+          ],
+          "notes": "~5 min. Collect the slips. Read a few at the start of session 4."
+        }
+      ]
+    },
+    {
+      "title": "Trackers and controls against inference",
+      "topics": "4.4",
+      "objectives": [
+        "State query-set-size restriction and why N − n matters",
+        "Use an individual tracker: q(C) = q(C1) − q(T)",
+        "Use a general tracker on the hostel table",
+        "Compare suppression and concealment controls"
+      ],
+      "notes": "Session 4 of 5 (60 min). Today: size restriction, the individual tracker, the inference lab, Hari's and Januka's trackers, then suppression and concealment.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "4.3 check, 4.4",
+          "questions": [
+            "Name the type of disclosure: \"The query returned no rows for students fined more than Rs 500.\"",
+            "Explain, using the binary search output, why answering only yes/no questions does not protect a salary.",
+            "What did the mean attack reveal?"
+          ],
+          "answers": [
+            "Negative result (no one fined more than Rs 500); it may also be read as a bound.",
+            "Each yes/no answer is a bound that halves the range: 17 answers narrowed 0-100,000 to exactly 47,350.",
+            "Deepa's scholarship, Rs 4,000 (9000 − 5000), though both groups had 3 or more students."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "bigidea",
+          "title": "Query-set-size restriction",
+          "tag": "4.4 · Trackers",
+          "statement": "Answer only if the query set size k satisfies **n ≤ k ≤ N − n**.",
+          "sub": "Why an upper limit? N − 1 records, subtracted from the total, give the missing one.",
+          "notes": "~4 min. N = number of records (10), n chosen by the administrator. With n = 2, sizes 2 to 8 are answered. Ask: why refuse a query about 9 students? (Total of all 10 minus the 9 gives the tenth.) A tracker is an extra condition T that pads a forbidden query into allowed ones."
+        },
+        {
+          "type": "diagram",
+          "title": "Individual tracker: q(C) = q(C1) − q(T)",
+          "tag": "4.4 · Figure 4.5",
+          "mermaid": "flowchart LR\n  Q1[\"q(C1): all women<br/>4 records, allowed\"] --> D((subtract))\n  QT[\"q(T): women not in<br/>Kanchenjunga, 3, allowed\"] --> D\n  D --> R[\"q(C): Januka<br/>1 record, refused\"]",
+          "caption": "C = C1 AND C2 is refused. Use C1 and the tracker T = C1 AND NOT C2.",
+          "notes": "~4 min. Draw it as two circles too: all women (4) and women outside Kanchenjunga (3); shade the difference. The tracker never asks the forbidden question. The DBMS checks each query alone and never sees the difference."
+        },
+        {
+          "type": "code",
+          "title": "The tracker in sqlite3 (n = 2)",
+          "tag": "4.4 · Code",
+          "code": "C1, C2 = \"gender = 'F'\", \"hall = 'Kanchenjunga'\"\nprint(\"q(C):  \", stat(\"SUM(fine)\", f\"{C1} AND {C2}\", n))\nq_c1 = stat(\"SUM(fine)\", C1, n)                    # all women\nq_t = stat(\"SUM(fine)\", f\"{C1} AND NOT {C2}\", n)   # tracker T\nprint(\"q(C1): \", q_c1, \" q(T):\", q_t,\n      \" q(C1) - q(T) =\", q_c1 - q_t)",
+          "highlight": [
+            2,
+            3,
+            4
+          ],
+          "callouts": [
+            "q(C): **refused** (query set 1)",
+            "q(C1) = 600, q(T) = 400",
+            "600 − 400 = **200**: Januka's fine"
+          ],
+          "notes": "~4 min. n = 2 is still set from the mean attack. The DBMS refused the direct question but answered two padded ones."
+        },
+        {
+          "type": "activity",
+          "title": "Inference lab: predict, then run",
+          "tag": "4.4 · inference-lab.html",
+          "mode": "class",
+          "minutes": 9,
+          "steps": [
+            "Set the restriction to **n = 2**.",
+            "Predict: is SUM(fine) for gender = F AND hall = Kanchenjunga answered?",
+            "Predict the answers for gender = F, and gender = F AND NOT hall = Kanchenjunga. Run all three.",
+            "Switch on **rounding** (nearest 500). Predict what the tracker gives now."
+          ],
+          "notes": "~9 min. Project interactive/inference-lab.html. Expected: the direct query is refused (size 1); gender = F gives 600 (size 4); the tracker gives 400 (size 3); 600 − 400 = 200. With rounding: 500 and 500, so the tracker gives 0."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: a tracker for Hari's scholarship",
+          "tag": "4.4 · Example",
+          "mode": "pairs",
+          "minutes": 4,
+          "steps": [
+            "n = 2, so sizes 2 to 8 are allowed. Find Hari's **aid**.",
+            "Target C = gender = 'M' AND hall = 'Kanchenjunga'. Size?",
+            "Try C1 = hall = 'Kanchenjunga'. Why does this split **fail**?",
+            "Swap: C1 = gender = 'M'. Find q(C1), q(T) and q(C)."
+          ],
+          "notes": "~4 min. Pairs at the board. Stop after step 3 and ask why that split fails: T = women in Kanchenjunga has size 1, refused. Rule of thumb: choose as C1 the larger of the two conditions."
+        },
+        {
+          "type": "table",
+          "title": "Check: Hari's scholarship",
+          "tag": "4.4 · Example",
+          "headers": [
+            "Step",
+            "Working"
+          ],
+          "rows": [
+            [
+              "Target",
+              "C = men in Kanchenjunga: only Hari, refused"
+            ],
+            [
+              "First split",
+              "C1 = Kanchenjunga (2), T = women there (1): refused"
+            ],
+            [
+              "Swap",
+              "C1 = men (6), T = men not in Kanchenjunga (5): allowed"
+            ],
+            [
+              "Compute",
+              "q(C1) = 11000, q(T) = 9000, q(C) = **2000**"
+            ]
+          ],
+          "notes": "~4 min. q(C1) = 0 + 3000 + 0 + 2000 + 5000 + 1000 = 11000; q(T) = 0 + 3000 + 0 + 5000 + 1000 = 9000. Hari's aid = 2000, as in the summary table."
+        },
+        {
+          "type": "activity",
+          "title": "Pairs: break it with a general tracker",
+          "tag": "4.4 · In-class activity",
+          "mode": "pairs",
+          "minutes": 8,
+          "steps": [
+            "n = 2, C = gender = 'F' AND hall = 'Kanchenjunga', T = hall = 'Annapurna'.",
+            "**Think (2 min):** list C OR T and C OR NOT T. Both sizes 2 to 8?",
+            "**Pair (4 min):** find the four sums of fine, then q(C).",
+            "q(C) = q(C OR T) + q(C OR NOT T) − q(T) − q(NOT T)",
+            "**Share (2 min):** would rounding to 500 stop this?"
+          ],
+          "notes": "~6 min. A general tracker T has between 2n and N − 2n records (4 ≤ 4 ≤ 6) and works for any target. One pair writes the working on the board. Answer on the next slide."
+        },
+        {
+          "type": "table",
+          "title": "Check: Januka's fine by a general tracker",
+          "tag": "4.4 · In-class activity",
+          "headers": [
+            "Query",
+            "Records",
+            "Size",
+            "SUM(fine)"
+          ],
+          "rows": [
+            [
+              "C OR T",
+              "Januka + 4 Annapurna",
+              "5",
+              "500"
+            ],
+            [
+              "C OR NOT T",
+              "Same as NOT T",
+              "6",
+              "700"
+            ],
+            [
+              "T",
+              "Annapurna",
+              "4",
+              "300"
+            ],
+            [
+              "NOT T",
+              "Not Annapurna",
+              "6",
+              "700"
+            ],
+            [
+              "q(C)",
+              "500 + 700 − 300 − 700",
+              "",
+              "**200**"
+            ]
+          ],
+          "mono": [
+            2,
+            3
+          ],
+          "caption": "With rounding all four answers become 500, so q(C) = 0: the attack fails here.",
+          "notes": "~2 min. C OR NOT T is the same set as NOT T, because Januka is already in it. Trackers can almost always be found (marked [verify] in the notes), so size restriction alone is weak."
+        },
+        {
+          "type": "compare",
+          "title": "Suppression vs concealment",
+          "tag": "4.4 · Controls against inference",
+          "left": {
+            "heading": "Suppression: refuse or remove",
+            "points": [
+              "Query-set-size restriction",
+              "Limited response suppression",
+              "Combined results (merge rows, ranges)",
+              "Query analysis (query history)"
+            ]
+          },
+          "right": {
+            "heading": "Concealment: close, not exact",
+            "points": [
+              "Rounding",
+              "Random perturbation",
+              "Random sample",
+              "Data swapping"
+            ]
+          },
+          "notes": "~3 min. Limited response suppression hides cells with small counts; other cells must be hidden too, so hidden ones cannot be rebuilt from row and column totals. Query analysis is strong but slow, and users can share answers. The 2020 US census used differential privacy: calibrated random noise."
+        },
+        {
+          "type": "code",
+          "title": "Rounding the tracker's answers",
+          "tag": "4.4 · Concealment",
+          "code": "def rounded(x, step=500):     # concealment: nearest 500\n    return step * round(x / step)\n\nprint(\"q(C1) ->\", rounded(q_c1), \" q(T) ->\", rounded(q_t),\n      \" difference ->\", rounded(q_c1) - rounded(q_t))",
+          "highlight": [
+            1,
+            2
+          ],
+          "callouts": [
+            "Prints: 500, 500, difference **0**",
+            "Not 200 any more",
+            "Every total is less precise"
+          ],
+          "notes": "~2 min. The tracker now gives 0, not 200. But every total is less precise, and many queries can sometimes narrow the truth."
+        },
+        {
+          "type": "table",
+          "title": "Controls and their costs",
+          "tag": "4.4 · Controls",
+          "headers": [
+            "Control",
+            "Family",
+            "Stops",
+            "Weakness"
+          ],
+          "rows": [
+            [
+              "Size restriction",
+              "Suppression",
+              "Direct attack, small groups",
+              "Trackers, mean attack"
+            ],
+            [
+              "Limited response",
+              "Suppression",
+              "Sum attack on tables",
+              "Hides useful data"
+            ],
+            [
+              "Combined results",
+              "Suppression",
+              "Small cells",
+              "Less detail"
+            ],
+            [
+              "Query analysis",
+              "Suppression",
+              "Trackers over time",
+              "Slow; users collude"
+            ],
+            [
+              "Rounding",
+              "Concealment",
+              "Exact differences",
+              "Lower precision"
+            ],
+            [
+              "Perturbation, sample",
+              "Concealment",
+              "Exact values",
+              "Answers vary"
+            ]
+          ],
+          "notes": "~2 min. Every control trades precision for security. Rounding can also be narrowed by many queries."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 3",
+          "question": "N = 10 and the administrator sets n = 2. Which statement is true?",
+          "options": [
+            "Statistics are now safe, because no query about one student is answered",
+            "A query whose set has 9 records is answered",
+            "Two allowed queries can be subtracted to give one student's value",
+            "Only COUNT queries can still leak; SUM and AVG are safe"
+          ],
+          "answer": "C",
+          "explain": "That is a tracker. Sizes 2 to 8 are allowed, so 9 is refused; the mean attack used AVG and the tracker SUM.",
+          "notes": "~5 min. Vote, pairs discuss, vote again. A: the core misconception that trackers defeat. B: forgets the upper limit N − n = 8; total minus 9 records gives the tenth. D: the mean attack used AVG and the tracker used SUM."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Size restriction: answer only if **n ≤ k ≤ N − n**",
+            "Tracker: q(C) = q(C1) − q(T)",
+            "Trackers use only **allowed** queries",
+            "Suppression refuses; concealment blurs",
+            "Both cost **precision**"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Write the individual tracker formula and say why N − n is needed.",
+            "Name one suppression and one concealment method."
+          ],
+          "answers": [
+            "q(C) = q(C1) − q(T), with T = C1 AND NOT C2. Without the upper limit, total minus N − 1 records gives the missing one.",
+            "Suppression: query-set-size restriction (or limited response, combined results, query analysis). Concealment: rounding (or perturbation, random sample, data swapping)."
+          ],
+          "notes": "~5 min. Collect the slips. Read a few at the start of session 5."
+        }
+      ]
+    },
+    {
+      "title": "Multilevel databases and the proposals",
+      "topics": "4.5, 4.6",
+      "objectives": [
+        "Explain why each element needs its own label",
+        "Explain polyinstantiation and why it is needed",
+        "Describe the integrity lock and what it detects",
+        "Compare the seven proposals for multilevel security"
+      ],
+      "notes": "Session 5 of 5 (60 min). Today: one exam-paper row with U, C and S values, polyinstantiation, the seven proposals, the integrity lock, and choosing a design for the exam cell.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "4.4 check",
+          "questions": [
+            "Explain why the upper limit N − n is needed in query-set-size restriction.",
+            "The session 3 summary table (aid by hall and gender) has three cells with a count of 1. Which suppression method fixes this, and why must more cells be hidden than those three?",
+            "Which would you choose for a public health statistics website, suppression or concealment? Justify."
+          ],
+          "answers": [
+            "Total of all N minus a set of N − 1 records gives the missing record's value.",
+            "Limited response suppression; hidden cells can be rebuilt from row and column totals, so more must be hidden (or rows merged).",
+            "Concealment (rounding, perturbation): many queries are answered and trackers beat suppression alone; small cells may be suppressed too."
+          ],
+          "notes": "~5 min. Q2's 'summary table above' is the aid-by-hall-and-gender table from session 3."
+        },
+        {
+          "type": "table",
+          "title": "One exam paper, three secrecy levels",
+          "tag": "4.5 · Multilevel database",
+          "headers": [
+            "Code",
+            "Press",
+            "Centre",
+            "Date"
+          ],
+          "rows": [
+            [
+              "MCA154 (U)",
+              "Bhaktapur Press (S)",
+              "Balkhu (C)",
+              "2027-01-10 (U)"
+            ],
+            [
+              "MCA152 (C)",
+              "Lalitpur Press (S)",
+              "Kirtipur (C)",
+              "2027-01-14 (C)"
+            ]
+          ],
+          "lead": "U unclassified < C confidential < S secret: labels in brackets",
+          "caption": "Values in one record have different levels: differentiated security.",
+          "notes": "~3 min. A multilevel database stores data of several levels and shows each user only data at or below their clearance. Knowing the press is the first step to a leak. Problems: granularity (a label on every element costs storage and time; a record's level is usually its key's level), integrity (the *-property stops a secret user correcting a confidential value), confidentiality (polyinstantiation, soon)."
+        },
+        {
+          "type": "code",
+          "title": "view(): what each clearance sees",
+          "tag": "4.5 · Code",
+          "code": "RANK = {\"U\": 0, \"C\": 1, \"S\": 2}     # U < C < S\nrows = [  # every element is (value, label)\n    [(\"MCA154\", \"U\"), (\"Bhaktapur Press\", \"S\"),\n     (\"Balkhu\", \"C\"), (\"2027-01-10\", \"U\")],\n    [(\"MCA152\", \"C\"), (\"Lalitpur Press\", \"S\"),\n     (\"Kirtipur\", \"C\"), (\"2027-01-14\", \"C\")],\n]\n\ndef view(clearance):\n    c, out = RANK[clearance], []\n    for r in rows:\n        if RANK[r[0][1]] > c:\n            continue        # key above clearance: hide record\n        out.append(tuple(v if RANK[lab] <= c else None\n                         for v, lab in r))\n    return out\nfor level in \"UCS\":\n    print(level, view(level))",
+          "highlight": [
+            12,
+            13,
+            14
+          ],
+          "callouts": [
+            "Key above clearance: whole record hidden",
+            "Element above clearance: `None`",
+            "Predict the **U** line first"
+          ],
+          "notes": "~4 min. Have the class predict the U line before running: one record, MCA154, with press and centre hidden."
+        },
+        {
+          "type": "table",
+          "title": "What U, C and S users see",
+          "tag": "4.5 · Output",
+          "headers": [
+            "Clearance",
+            "Records seen"
+          ],
+          "rows": [
+            [
+              "U",
+              "MCA154 only: code and date"
+            ],
+            [
+              "C",
+              "MCA154 and MCA152: + centre (Balkhu, Kirtipur)"
+            ],
+            [
+              "S",
+              "Both: + press (Bhaktapur, Lalitpur)"
+            ]
+          ],
+          "caption": "The U user does not even learn that MCA152 exists.",
+          "notes": "~3 min. Printed output: U [('MCA154', None, None, '2027-01-10')]; C [('MCA154', None, 'Balkhu', '2027-01-10'), ('MCA152', None, 'Kirtipur', '2027-01-14')]. The C user sees both papers but no press. The S line in full: ('MCA154', 'Bhaktapur Press', 'Balkhu', '2027-01-10'), ('MCA152', 'Lalitpur Press', 'Kirtipur', '2027-01-14')."
+        },
+        {
+          "type": "concept",
+          "title": "Polyinstantiation",
+          "tag": "4.5 · Figure 4.6",
+          "lead": "One key, **several versions**, one per level",
+          "points": [
+            "C clerk fills in MCA154's empty press",
+            "Refusing would reveal a secret value: **existence**",
+            "So the DBMS keeps **both** versions",
+            "Key no longer unique; which to trust?",
+            "**Cover story**: a believable false low value"
+          ],
+          "mermaid": "flowchart TB\n  R[(MCA154 record)] --> U[U user: code, date]\n  R --> C[C user: + centre]\n  R --> S[S user: + press]",
+          "notes": "~3 min. Ask: what happens if the DBMS refuses the C clerk ('field already has a value')? The clerk learns a secret value exists, an existence disclosure (4.3, ConcepTest 2). It is a chosen trade-off: a duplicate key is the price of not leaking existence."
+        },
+        {
+          "type": "code",
+          "title": "The C clerk's write becomes a second version",
+          "tag": "4.5 · Code",
+          "code": "# a C clerk fills in the press of MCA154: a second version.\n# Its key gets the writer's level C, so it stays hidden from U.\nrows.append([(\"MCA154\", \"C\"), (\"Kathmandu Press\", \"C\"),\n             (\"Balkhu\", \"C\"), (\"2027-01-10\", \"U\")])\nfor level in \"US\":\n    for r in view(level):\n        print(level, r)",
+          "highlight": [
+            3,
+            4
+          ],
+          "callouts": [
+            "U still sees one MCA154",
+            "S sees Bhaktapur **and** Kathmandu Press",
+            "New version's key gets level C"
+          ],
+          "notes": "~5 min. Run it. Output: U ('MCA154', None, None, '2027-01-10'); S sees three records, two of them MCA154. A polyinstantiated record gets a level at least as high as its writer's; with key label U, the U user would see MCA154 twice and learn of the hidden write."
+        },
+        {
+          "type": "activity",
+          "title": "Quick-fire: reading a multilevel table",
+          "tag": "4.5 · Example",
+          "mode": "class",
+          "minutes": 5,
+          "steps": [
+            "**U user:** \"How many papers?\"",
+            "**C user:** centre of MCA152?",
+            "**S user:** press of MCA154 after the clerk's write?"
+          ],
+          "notes": "~5 min. Cold-call. Answers: 1 (though 2 exist; saying 2 would reveal a C record). Key C, centre C: Kirtipur. Bhaktapur Press (S) and Kathmandu Press (C); trust the higher-level value, Bhaktapur Press. Also: the *-property means the S user cannot correct a wrong C value."
+        },
+        {
+          "type": "table",
+          "title": "Seven proposals for multilevel security",
+          "tag": "4.6 · Comparison",
+          "headers": [
+            "Design",
+            "Main strength",
+            "Main weakness"
+          ],
+          "rows": [
+            [
+              "Partitioning",
+              "Simple, strong",
+              "Redundant copies"
+            ],
+            [
+              "Encryption",
+              "Hides data from the DBMS",
+              "Slow queries; equal values leak"
+            ],
+            [
+              "Integrity lock",
+              "Detects tampering",
+              "Data in clear; storage"
+            ],
+            [
+              "Trusted front end",
+              "Works with any DBMS",
+              "Fetches then discards"
+            ],
+            [
+              "Commutative filter",
+              "Efficient",
+              "Relies on DBMS"
+            ],
+            [
+              "Distributed database",
+              "Unmodified DBMSs",
+              "Copied data; complex front end"
+            ],
+            [
+              "Views",
+              "Hidden data cannot be asked about",
+              "Complex to maintain"
+            ]
+          ],
+          "notes": "~5 min. Reveal row by row (about 40 s each); before each row ask for its strength and weakness. Idea: untrusted parts plus a small trusted part. Trusted parts: each level's system, key handling, filter with key, front end, filter, front end, view definitions. Encryption: include the record number so equal values do not give equal ciphertexts (chosen-plaintext attack). Draw Figure 4.8 for the trusted front end: authenticate, pass the query, drop elements above the clearance. The commutative filter rewrites the query: '... AND label(press) ≤ C'.",
+          "reveal": true
+        },
+        {
+          "type": "concept",
+          "title": "Integrity lock",
+          "tag": "4.6 · Figure 4.7",
+          "lead": "Value + **sensitivity label** + **lock** (a keyed checksum)",
+          "points": [
+            "Lock covers value, label and **position**",
+            "Untrusted DBMS stores all three",
+            "Trusted filter recomputes on **every read**",
+            "Label: unforgeable, unique, concealed"
+          ],
+          "mermaid": "flowchart TB\n  F[Trusted filter with key] -- computes and checks --> EL\n  subgraph EL[Stored element]\n    direction LR\n    V[Value] ~~~ L[Label] ~~~ K[Lock]\n  end\n  DB[(Untrusted DBMS)] -- stores --> EL",
+          "notes": "~3 min. The keyed checksum gives unforgeable and unique. Concealed needs the sensitivity lock variant, which encrypts the label with a unique record identifier. Python's hmac computes a keyed hash (Unit 2): only the key holder can compute it."
+        },
+        {
+          "type": "code",
+          "title": "Which lines are rejected?",
+          "tag": "4.6 · Code",
+          "code": "import hashlib\nimport hmac\nKEY = b\"known only to the trusted filter\"\ndef lock(record, field, value, label):\n    msg = f\"{record}|{field}|{value}|{label}\".encode()\n    return hmac.new(KEY, msg, hashlib.sha256).hexdigest()[:16]\ndef check(record, field, value, label, stored):\n    ok = hmac.compare_digest(lock(record, field, value, label),\n                             stored)\n    if ok:\n        return \"accepted\"\n    return \"rejected: lock does not match\"\n\nP = \"Bhaktapur Press\"\ns = lock(\"MCA154\", \"press\", P, \"S\")      # the stored lock\nprint(\"unchanged:     \", check(\"MCA154\", \"press\", P, \"S\", s))\nprint(\"label set to U:\", check(\"MCA154\", \"press\", P, \"U\", s))\nprint(\"moved to MCA152:\", check(\"MCA152\", \"press\", P, \"S\", s))",
+          "highlight": [
+            5,
+            6,
+            17,
+            18
+          ],
+          "callouts": [
+            "HMAC-SHA-256 over record, field, value, label",
+            "Line 17 lowers the label to U",
+            "Line 18 moves the value to MCA152"
+          ],
+          "notes": "~3 min. Ask: which of the three print lines are rejected? Take votes before showing the output."
+        },
+        {
+          "type": "table",
+          "title": "Lowering or moving is caught",
+          "tag": "4.6 · Output",
+          "headers": [
+            "Test",
+            "Result"
+          ],
+          "rows": [
+            [
+              "unchanged",
+              "accepted"
+            ],
+            [
+              "label set to U",
+              "rejected: lock does not match"
+            ],
+            [
+              "moved to MCA152",
+              "rejected: lock does not match"
+            ]
+          ],
+          "caption": "The lock protects integrity, not confidentiality: the value is stored in clear.",
+          "notes": "~1 min. A seal on an envelope, not the envelope: anyone can read the value; only tampering is detected."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 4",
+          "question": "A database administrator changes the stored label of Bhaktapur Press from S to U. The integrity lock was not touched. What happens when a U user's query reaches this element?",
+          "options": [
+            "The U user sees the press, because the label now says U",
+            "The trusted filter recomputes the lock, finds a mismatch and rejects the element",
+            "The administrator could avoid this by recomputing the SHA-256 lock himself",
+            "Nothing leaks, because the integrity lock encrypts the value"
+          ],
+          "answer": "B",
+          "explain": "The label is inside the checksum, and only the filter has the key to make a matching lock.",
+          "notes": "~7 min. Vote, pairs discuss, vote again. A: forgets that the label is inside the checksum. C: misses that the lock is a keyed hash and only the filter has the key. D: 'an integrity lock keeps data secret'; it only detects change."
+        },
+        {
+          "type": "activity",
+          "title": "Groups: choosing a design for the exam cell",
+          "tag": "4.6 · Example",
+          "mode": "groups",
+          "minutes": 6,
+          "task": "The exam cell runs **MySQL** and cannot replace it; staff often **list all papers**. Partitioning, trusted front end or commutative filter? Add integrity locks? Decide and give reasons.",
+          "notes": "~6 min. Groups of 3-4 argue first; decision covered until the next slide."
+        },
+        {
+          "type": "table",
+          "title": "Check: a design for the exam cell",
+          "tag": "4.6 · Example",
+          "headers": [
+            "Option",
+            "Verdict"
+          ],
+          "rows": [
+            [
+              "Partitioning",
+              "Copies code and date into three databases: rejected"
+            ],
+            [
+              "Trusted front end",
+              "Works with MySQL, but fetches secret presses to discard"
+            ],
+            [
+              "Commutative filter",
+              "Works with MySQL, fetches only allowed data: better"
+            ],
+            [
+              "Add integrity locks",
+              "An administrator cannot quietly lower the press label"
+            ],
+            [
+              "Decision",
+              "**Commutative filter + integrity locks**"
+            ]
+          ],
+          "caption": "The filter and its key are the small trusted part.",
+          "notes": "~2 min. Compare with the groups' choices. Accept a different design if the reasons use the comparison table."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Multilevel: a **label on each element**",
+            "Polyinstantiation avoids an existence disclosure",
+            "Integrity lock **detects** change; it does not hide",
+            "Seven proposals keep the trusted part **small**",
+            "Each design has its own cost"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "What is polyinstantiation, and why is it needed?",
+            "Give one strength and one weakness of a trusted front end."
+          ],
+          "answers": [
+            "One key with several versions of a record, one per level. Refusing a low user's write would reveal that a hidden higher value exists.",
+            "Strength: works with any (untrusted) DBMS. Weakness: fetches all matching records, then discards most of them."
+          ],
+          "notes": "~4 min. Then read the Connections bridge aloud: the syllabus lists 'Security in Network' at the end of this unit; firewalls and IDS come in Unit 5. A database is usually reached across a network, so it also depends on Unit 5's controls. Set practice Q12 (the health office case) as revision."
+        }
+      ]
+    }
+  ]
+}

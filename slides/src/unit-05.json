@@ -1,0 +1,2109 @@
+{
+  "unit": 5,
+  "notes": "Unit 5, Security in Networks: 8 sessions of 60 minutes. Threats (5.1), controls: encryption, VPNs, firewalls, IDS, secure e-mail (5.2-5.5), then protocols by layer: PGP, S/MIME, TLS, IPSec (5.6-5.9). Labs 6-10 belong to this unit; run them only on the host-only lab VMs.",
+  "sessions": [
+    {
+      "title": "Why networks are hard; eavesdropping, spoofing, MITM",
+      "topics": "5.1",
+      "objectives": [
+        "Give six reasons networks are harder to protect",
+        "Classify eavesdropping and spoofing by threat class and goal",
+        "Trace a man-in-the-middle attack after ARP spoofing",
+        "Say what stops a man in the middle"
+      ],
+      "notes": "Session 1 of 8 (60 min). Today: why networks are hard to protect, then three threats: eavesdropping, spoofing and man-in-the-middle. Keep asking the same two questions: which threat class, and which goal does it break?",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Before you start",
+          "questions": [
+            "In RSA (Unit 2), which key does the sender use to encrypt a message for Bob, and which key does Bob use to decrypt it?",
+            "Name the class of threat (Unit 1) when an attacker copies a password from Wi-Fi traffic, and the goal it breaks.",
+            "Why is symmetric encryption normally used for bulk data and public-key encryption only for small values such as keys (Unit 2)?"
+          ],
+          "answers": [
+            "The sender uses Bob's **public** key; Bob decrypts with his own **private** key.",
+            "Interception; it breaks confidentiality.",
+            "Symmetric is much faster. Public-key is slow, so it carries only short values such as a session key (hybrid)."
+          ],
+          "notes": "~5 min. Alone on paper, then compare with a neighbour. Take answers from the room. Q2 matters most: we classify every attack today the same way (threat class, then goal)."
+        },
+        {
+          "type": "bigidea",
+          "tag": "The big picture",
+          "title": "October 2016: cameras took down Dyn",
+          "statement": "The **Mirai** botnet, built from hacked home cameras and routers, flooded the DNS company **Dyn**. Sites such as Twitter became hard to reach.",
+          "sub": "Your packets pass the hostel Wi-Fi, an ISP and many routers. Any of them can read, change, block or fake traffic.",
+          "notes": "~2 min. Hook. Ask: nobody broke into Twitter, so how did it go down? (Its DNS provider was flooded.) Mention eSewa, the results portal and Gmail: all reached over networks you do not control, such as Worldlink or NTC."
+        },
+        {
+          "type": "diagram",
+          "tag": "Figure 5.1",
+          "title": "The map of Unit 5",
+          "mermaid": "mindmap\n  root((Network security))\n    Threats\n      Eavesdropping\n      Spoofing and MITM\n      DoS and DDoS\n      Port scanning\n    Controls\n      Link vs end-to-end\n      VPN and segmentation\n      Firewalls\n      Intrusion detection\n    Protocols by layer\n      Application: PGP, S/MIME\n      Transport: TLS\n      Network: IPSec",
+          "caption": "Figure 5.1: threats (5.1), controls (5.2-5.5), protocols by layer (5.6-5.9).",
+          "notes": "~3 min. Walk the three branches. Sessions 1-2 are threats, 3-6 controls and e-mail, 6-8 protocols. Five labs belong to this unit: Nmap and Wireshark after session 2, ufw after session 4, Snort after session 5, PHP mail after session 6."
+        },
+        {
+          "type": "table",
+          "tag": "5.1 · Definition",
+          "title": "Why networks are harder to protect",
+          "lead": "You join \"Cafe_Free\" in a Thamel café. Is it even the café's access point?",
+          "headers": [
+            "Pfleeger's reason",
+            "What it means"
+          ],
+          "rows": [
+            [
+              "Sharing",
+              "Many users on the same network"
+            ],
+            [
+              "Complexity",
+              "Many systems and protocols together"
+            ],
+            [
+              "Unknown perimeter",
+              "You cannot see where the network ends"
+            ],
+            [
+              "Many points of attack",
+              "Every node and link is a way in"
+            ],
+            [
+              "Anonymity",
+              "The attacker can act from far away, unseen"
+            ],
+            [
+              "Unknown path",
+              "A packet can take any route"
+            ]
+          ],
+          "notes": "~5 min. Start with the Cafe_Free question and let students guess: who else can see your traffic? (Anyone on the Wi-Fi, and whoever runs it.) Then the definition: a network threat is any circumstance that can harm data while it moves between computers, or harm the network's own services. Link each reason to Cafe_Free: you share it, you cannot see its edge, you do not know who runs it."
+        },
+        {
+          "type": "concept",
+          "tag": "5.1 · Eavesdropping",
+          "title": "Eavesdropping: reading without changing",
+          "points": [
+            "Also **sniffing**, passive wiretapping",
+            "**Packet sniffer**: Wireshark, tcpdump",
+            "Threat class: **interception**",
+            "Breaks **confidentiality**; victim notices nothing",
+            "Clear text leaks: Telnet, FTP, HTTP, old POP3"
+          ],
+          "mermaid": "flowchart TB\n  S[Student laptop] -- password in clear --> G[Wi-Fi gateway]\n  S -. copy .-> E[Sniffer on same Wi-Fi]",
+          "notes": "~5 min. Definition: eavesdropping is reading network traffic without changing it. A packet sniffer captures every packet a network card can see. It is passive, so there is nothing to notice. Ask: which protocols would leak your password? (Telnet, FTP, HTTP, older POP3: all send it as readable text.) Lab 7 will prove this with Telnet."
+        },
+        {
+          "type": "table",
+          "tag": "5.1 · Spoofing",
+          "title": "Spoofing: four ways to fake an identity",
+          "lead": "Spoofing is **fabrication**: it breaks integrity (authenticity)",
+          "headers": [
+            "Kind",
+            "What is faked",
+            "Effect"
+          ],
+          "rows": [
+            [
+              "IP spoofing",
+              "Source IP address",
+              "Replies go elsewhere; used in floods"
+            ],
+            [
+              "ARP spoofing",
+              "\"Gateway's IP is at my MAC\"",
+              "Victims' traffic goes via attacker"
+            ],
+            [
+              "Evil twin",
+              "A real Wi-Fi name",
+              "Victims join a fake access point"
+            ],
+            [
+              "DNS spoofing",
+              "Answer to a name lookup",
+              "`esewa.com.np` leads to attacker"
+            ]
+          ],
+          "notes": "~5 min. Definition: spoofing is faking an identity on the network: source IP, MAC address (the hardware address of a network card), e-mail sender or Wi-Fi name. Masquerade is one host pretending to be another. ARP (Address Resolution Protocol) maps IP to MAC addresses on a LAN. Ask: which of these could Cafe_Free be? (An evil twin.)"
+        },
+        {
+          "type": "diagram",
+          "tag": "5.1 · Figure 5.2",
+          "title": "Man-in-the-middle after ARP spoofing",
+          "mermaid": "sequenceDiagram\n  participant S as Student laptop\n  participant M as Attacker\n  participant G as Wi-Fi gateway\n  M->>S: Gateway IP is at my MAC\n  M->>G: Student IP is at my MAC\n  S->>M: Login: user, password\n  M->>G: Same login (copied)\n  G->>M: Reply page\n  M->>S: Reply page (maybe changed)",
+          "caption": "Figure 5.2: each side thinks it talks to the other; every packet passes the attacker.",
+          "notes": "~4 min. Definition: a MITM attacker sits between two parties, relays their messages and can read or change them, while each believes it talks directly to the other. Session hijacking is taking over a session that is already logged in, for example by stealing the session cookie. Show the figure whole first; next we classify each arrow."
+        },
+        {
+          "type": "table",
+          "tag": "5.1 · Figure 5.2",
+          "title": "Which threat class is each arrow?",
+          "headers": [
+            "Arrow",
+            "Threat class",
+            "Goal broken"
+          ],
+          "rows": [
+            [
+              "1. Gateway IP is at my MAC",
+              "Fabrication",
+              "Integrity (authenticity)"
+            ],
+            [
+              "2. Student IP is at my MAC",
+              "Fabrication",
+              "Integrity (authenticity)"
+            ],
+            [
+              "3. Login reaches attacker",
+              "Interception",
+              "Confidentiality"
+            ],
+            [
+              "4. Same login (copied)",
+              "Fabrication (masquerade)",
+              "Integrity (authenticity)"
+            ],
+            [
+              "5. Reply page to attacker",
+              "Interception",
+              "Confidentiality"
+            ],
+            [
+              "6. Reply page (maybe changed)",
+              "Modification",
+              "Integrity"
+            ]
+          ],
+          "reveal": true,
+          "caption": "Encryption alone does not stop MITM; **authentication of the other end** (a certificate, 5.8) does.",
+          "notes": "~6 min. Board work. Before each row appears, students say the threat class and goal. MITM combines interception (reading) with modification (changing replies). Key point for the exit ticket: encryption alone does not stop it if the attacker can do the key exchange with each side. What stops it is the server proving who it is with a certificate."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 1 · 5.1",
+          "question": "An attacker on the hostel Wi-Fi sends false ARP replies so that all traffic to the gateway passes through their laptop. Which threat class is *this step*, and which goal does it break?",
+          "options": [
+            "Interception, confidentiality",
+            "Fabrication, integrity (authenticity)",
+            "Interruption, availability",
+            "Modification, confidentiality"
+          ],
+          "answer": "B",
+          "explain": "The step fakes an identity (\"the gateway is at my MAC\"): fabrication. Reading the traffic comes later.",
+          "notes": "~10 min. Vote alone (1 min), pairs discuss (3 min), vote again, then explain. A: students name the attacker's goal (reading traffic) rather than the step (faking an identity). C: they think rerouting traffic means it is blocked. D: they mix up the threat class with the goal."
+        },
+        {
+          "type": "activity",
+          "tag": "5.1 · Check Q1",
+          "title": "Pairs: MITM on the hostel Wi-Fi",
+          "mode": "pairs",
+          "minutes": 10,
+          "task": "A hostel network uses an open Wi-Fi. Explain how an attacker could become a man in the middle, and which goal each step breaks.",
+          "notes": "~10 min. Pairs 7 min, then take two answers. Expected: join the open Wi-Fi (or set up an evil twin with the same name); send false ARP replies, the gateway's IP is at my MAC (spoofing: fabrication, integrity/authenticity); traffic now flows through the attacker, who reads it (interception, confidentiality) and may change replies (modification, integrity)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Networks: shared, complex, unknown edge and path",
+            "Eavesdropping = interception → confidentiality",
+            "Spoofing (IP, ARP, evil twin, DNS) = fabrication → integrity",
+            "MITM reads and changes; stopped by authenticating the other end"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Name the threat class of eavesdropping and of spoofing.",
+            "What stops a man in the middle?"
+          ],
+          "answers": [
+            "Eavesdropping: interception (confidentiality). Spoofing: fabrication (integrity, authenticity).",
+            "Authentication of the other end: the server proves who it is with a certificate (5.8). Encryption alone does not."
+          ],
+          "notes": "~4 min. Collect the slips. Read a few before next class."
+        }
+      ]
+    },
+    {
+      "title": "DoS, amplification, port scanning",
+      "topics": "5.1",
+      "objectives": [
+        "Explain the classic DoS attacks and their defenses",
+        "Calculate an amplification factor and the traffic at the victim",
+        "Tell open, closed and filtered ports apart",
+        "Read a TCP connect scan and its output"
+      ],
+      "notes": "Session 2 of 8 (60 min). Today: denial of service, the amplification calculation, and port scanning with a live Python scan. Labs 6 (Nmap) and 7 (Wireshark) follow this session.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.1",
+          "questions": [
+            "Sniffing the hostel Wi-Fi: which threat class, which goal?",
+            "ARP spoofing: which threat class, which goal?",
+            "Man-in-the-middle: which threat classes, which goals?"
+          ],
+          "answers": [
+            "Interception; confidentiality.",
+            "Fabrication; integrity (authenticity).",
+            "Interception (reading) and modification (changing replies); confidentiality and integrity."
+          ],
+          "notes": "~5 min. Alone, then compare. Today adds the fourth class, interruption."
+        },
+        {
+          "type": "bigidea",
+          "tag": "5.1 · Definition",
+          "title": "DoS and DDoS: stopping authorized use",
+          "statement": "A **DoS** attack stops authorized users from using a service, by flooding or crashing it. A **DDoS** comes from many machines at once, usually a **botnet**.",
+          "sub": "Threat class: **interruption**. Mirai was a botnet of cameras and routers.",
+          "notes": "~2 min. A botnet is many infected computers or IoT devices (cameras, routers) controlled by one attacker. Ask: which goal? (Availability.)"
+        },
+        {
+          "type": "table",
+          "tag": "5.1 · DoS table",
+          "title": "Classic denial-of-service attacks",
+          "headers": [
+            "Attack",
+            "How it works",
+            "Main defense"
+          ],
+          "rows": [
+            [
+              "Ping flood",
+              "ICMP echoes fill the link",
+              "ISP rate limits"
+            ],
+            [
+              "Smurf",
+              "Broadcast ping, victim as source",
+              "Drop directed broadcasts"
+            ],
+            [
+              "SYN flood",
+              "Half-open table fills",
+              "SYN cookies, time-outs"
+            ],
+            [
+              "Ping of death",
+              "Bad fragments crash it",
+              "Patched software"
+            ],
+            [
+              "Amplification",
+              "Small request, big reply",
+              "Close open resolvers"
+            ]
+          ],
+          "notes": "~6 min. Pfleeger's classic kinds. Teardrop is like ping of death: overlapping IP fragments. Amplification defense also: filter spoofed sources. For smurf: every host on the broadcast network replies to the victim. Ask after each row: why does the defense work? Spend most time on SYN flood (next slide) and amplification (after)."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.1 · SYN flood",
+          "title": "SYN flood: the ACK never comes",
+          "mermaid": "flowchart TB\n  A[Attacker: SYN from fake sources] --> S[Server: SYN-ACK to fake address]\n  S --> W[Half-open entry waits for ACK]\n  W --> F[Table full: real users refused]",
+          "caption": "The flood abuses the three-way handshake (SYN, SYN-ACK, ACK).",
+          "notes": "~5 min. Draw the normal handshake first: SYN, SYN-ACK, ACK. Then the flood: spoofed sources, so the SYN-ACKs go to addresses that never answer. The server keeps each half-open connection until its table is full. Defenses: SYN cookies, shorter time-outs."
+        },
+        {
+          "type": "table",
+          "tag": "5.1 · Example",
+          "title": "DNS amplification on a college link",
+          "lead": "60-byte queries, 3,000-byte replies, 20 Mbit/s of queries, 100 Mbit/s link. **k = R / Q**",
+          "headers": [
+            "Step",
+            "Working",
+            "Result"
+          ],
+          "rows": [
+            [
+              "1. Factor",
+              "k = 3000 / 60",
+              "k = 50"
+            ],
+            [
+              "2. Traffic at victim",
+              "50 × 20 Mbit/s",
+              "1000 Mbit/s"
+            ],
+            [
+              "3. Compare with link",
+              "1000 / 100",
+              "10 × the link: lost"
+            ],
+            [
+              "4. Why spoof",
+              "Replies go to source address",
+              "College flooded"
+            ]
+          ],
+          "reveal": true,
+          "caption": "R = reply size, Q = request size (bytes); victim gets about k × r. Teaching numbers.",
+          "notes": "~10 min. Board work. Set up the story: a small botnet sends DNS queries with the college's IP as the source to open DNS servers (servers that answer anyone). Before each row, ask the class for the next number. Step 4: because the source is spoofed, the replies go to the college, and the DNS servers, not the bots, appear to be attacking. Real users get almost nothing through."
+        },
+        {
+          "type": "activity",
+          "tag": "5.1 · Try box",
+          "title": "Your turn: a smaller amplifier",
+          "mode": "individual",
+          "minutes": 7,
+          "steps": [
+            "Request **50** bytes, reply **1,750** bytes",
+            "Bots send **8 Mbit/s** of requests",
+            "Find k, then the traffic at the victim",
+            "The company link is **200 Mbit/s**: is it full?"
+          ],
+          "notes": "~6 min. Alone 4 min, then compare with a neighbour. Answer on the next slide."
+        },
+        {
+          "type": "table",
+          "tag": "5.1 · Try box",
+          "title": "Check: the smaller amplifier",
+          "headers": [
+            "Step",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Factor",
+              "k = 1750 / 50 = 35"
+            ],
+            [
+              "Traffic at victim",
+              "35 × 8 = 280 Mbit/s"
+            ],
+            [
+              "Link",
+              "280 / 200 = 1.4 × the link: full"
+            ]
+          ],
+          "notes": "~1 min. Real users are crowded out."
+        },
+        {
+          "type": "concept",
+          "tag": "5.1 · Port scanning",
+          "title": "Port scanning: knocking on every door",
+          "points": [
+            "Probe many ports to learn what listens",
+            "**Open**: a program accepts connections",
+            "**Closed**: host answers RST, nothing listens",
+            "**Filtered**: no answer; a firewall drops it",
+            "**Reconnaissance**: map before attack"
+          ],
+          "mermaid": "flowchart TB\n  P[SYN probe] --> O[SYN-ACK: open]\n  P --> C[RST: closed]\n  P --> F[Silence: filtered]",
+          "notes": "~4 min. Knock on three doors: one person says come in (open), one says nobody lives here (closed, RST), one door is silent (filtered). Defenders scan their own networks to find services that should not be there."
+        },
+        {
+          "type": "code",
+          "tag": "5.1 · Port scanning code",
+          "title": "A TCP connect scan of your own computer",
+          "code": "import socket\n\nservers = []\nfor port in (50022, 50080):\n    s = socket.socket()\n    s.bind((\"127.0.0.1\", port))\n    s.listen()\n    servers.append(s)\n\ndef connect_scan(host, ports):\n    for port in ports:\n        with socket.socket() as c:\n            c.settimeout(0.5)\n            code = c.connect_ex((host, port))\n        print(port, \"open\" if code == 0 else \"closed\")\n\nconnect_scan(\"127.0.0.1\",\n             [50021, 50022, 50023, 50080])",
+          "highlight": [
+            4,
+            14,
+            15
+          ],
+          "callouts": [
+            "Two \"services\" on 127.0.0.1 only",
+            "`connect_ex` = full three-way handshake",
+            "Output: 50021 closed, 50022 open",
+            "50023 closed, 50080 open"
+          ],
+          "notes": "~11 min. Run it live. Before running, ask the class to predict each line: which ports are open? (Only the two we opened, 50022 and 50080.) A closed port answers the SYN with RST, so connect_ex returns an error code at once. Then: Nmap's default scan as root is the SYN scan (-sS): it sends SYN, reads the answer and never completes the handshake, so many applications do not log it. The full program in the notes also closes the two servers."
+        },
+        {
+          "type": "warning",
+          "tag": "5.1 · Common mistake",
+          "title": "A port scan is not harmless",
+          "wrong": {
+            "text": "\"A port scan is harmless, so I can scan **any site**.\""
+          },
+          "right": {
+            "text": "Scanning without the owner's **written permission** can break the law (Unit 7). Scan only lab machines or `scanme.nmap.org`."
+          },
+          "notes": "~3 min. Ask first: is it legal to scan your ISP? The Nmap project allows scanning of scanme.nmap.org."
+        },
+        {
+          "type": "concept",
+          "tag": "Labs 6 and 7",
+          "title": "Labs 6 and 7: Nmap and Wireshark",
+          "points": [
+            "Lab VMs only, host-only network",
+            "Record open ports, services",
+            "Telnet: password visible",
+            "SSH: only encrypted bytes"
+          ],
+          "code": "nmap -sn 192.168.56.0/24\nsudo nmap -sS -p 1-1024 192.168.56.101\nsudo nmap -sV -O 192.168.56.101\nsudo tcpdump -i eth0 -n -A 'tcp port 23'",
+          "split": 0.36,
+          "notes": "~2 min. Lab 6: which hosts are up (-sn), SYN scan of ports 1-1024, guess versions and OS. Lab 7: the syllabus says Ethernet; it means Ethereal, the old name of Wireshark. Follow TCP Stream on a Telnet packet shows the user name and password in clear text. Tool output is marked [verify] in the notes."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "DoS = interruption → availability; DDoS uses a botnet",
+            "SYN flood fills the half-open table",
+            "Amplification: k = R / Q; victim gets k × r",
+            "Ports: open, closed (RST), filtered (silence)",
+            "Scan only with written permission"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "100-byte request, 4,000-byte reply, 5 Mbit/s of requests: find k and the traffic at the victim.",
+            "What does \"filtered\" mean?"
+          ],
+          "answers": [
+            "k = 4000 / 100 = 40; 40 × 5 = 200 Mbit/s at the victim.",
+            "No answer came back to the probe, usually because a firewall dropped it."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "Network security controls",
+      "topics": "5.2",
+      "objectives": [
+        "Compare link and end-to-end encryption",
+        "Explain site-to-site and remote-access VPNs",
+        "Explain segmentation, router ACLs, redundancy and honeypots",
+        "Match a control to each threat of 5.1"
+      ],
+      "notes": "Session 3 of 8 (60 min). Today: the controls that work even when the attacker can see or touch the network. Make traffic useless (encryption), keep the attacker out (firewalls, segmentation), or notice the attacker (IDS).",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.1 and Lab 7",
+          "questions": [
+            "Lab 7: what did Wireshark show for a Telnet login, and what for SSH?",
+            "Why does an amplification attacker *need* to spoof the source address, while an eavesdropper does not need to spoof anything?",
+            "In the session 2 scan output, what would Nmap report for port 50023 if a firewall silently dropped the SYN instead of the host sending a RST?"
+          ],
+          "answers": [
+            "Telnet: user name and password in clear text. SSH: only encrypted bytes.",
+            "Replies go to each request's source, so it must be the victim's. An eavesdropper sends nothing, so has nothing to fake.",
+            "**Filtered**: no answer came back, instead of a RST."
+          ],
+          "notes": "~5 min. Alone, then compare. Q3 refers to the connect_scan output of session 2 (50023 closed)."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.2 · Figure 5.3",
+          "title": "Where is the data in clear text?",
+          "mermaid": "flowchart TB\n  subgraph L[Link encryption]\n    direction LR\n    A1[Sender] -- enc --> R1[Router 1: clear] -- enc --> R2[Router 2: clear] -- enc --> B1[Receiver]\n  end\n  subgraph E[End-to-end encryption]\n    direction LR\n    A2[Sender: encrypts] -- enc --> R3[Router 1: forwards] -- enc --> R4[Router 2: forwards] -- enc --> B2[Receiver: decrypts]\n  end\n  L ~~~ E",
+          "caption": "Figure 5.3: link encryption decrypts in every node; end-to-end only at the receiver.",
+          "notes": "~5 min. Definitions. Link encryption encrypts just before data goes onto a physical link and decrypts at the other end of that link, so data is clear inside every intermediate node (switch, router, gateway). End-to-end encrypts at the sender's application or host and decrypts only at the final receiver. Each router in the top row decrypts, reads the headers to route, and encrypts again. Analogy: with link encryption, a guard opens your letter at every bus station to read the address."
+        },
+        {
+          "type": "table",
+          "tag": "5.2 · Comparison table",
+          "title": "Link vs end-to-end encryption",
+          "headers": [
+            "Criterion",
+            "Link",
+            "End-to-end"
+          ],
+          "rows": [
+            [
+              "Inside intermediate nodes",
+              "Clear text (exposed)",
+              "Encrypted"
+            ],
+            [
+              "Who applies it",
+              "Host or hardware, invisible",
+              "User's application"
+            ],
+            [
+              "Implementation",
+              "Hardware, data-link layer",
+              "Software, application/transport"
+            ],
+            [
+              "What is encrypted",
+              "Everything, incl. headers",
+              "Data only"
+            ],
+            [
+              "Keys",
+              "One per link",
+              "One per pair of users/sessions"
+            ],
+            [
+              "Example",
+              "Wi-Fi WPA2/WPA3",
+              "HTTPS, PGP, Signal, WhatsApp"
+            ]
+          ],
+          "reveal": true,
+          "caption": "Use both: WPA3 hides headers from the street; TLS hides your password from the café owner.",
+          "notes": "~10 min. Build row by row. Before each row, ask the class to predict both cells. Row 4: why can end-to-end not encrypt the headers? (Routers must read them to forward the packet.) This table is a 5-mark answer (Q7)."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.2 · Figure 5.4",
+          "title": "Site-to-site VPN between two offices",
+          "mermaid": "flowchart TB\n  P[Pokhara branch LAN] --> GW1[VPN gateway]\n  GW1 == encrypted tunnel over Internet ==> GW2[VPN gateway]\n  GW2 --> K[Kathmandu head office LAN]",
+          "caption": "Figure 5.4: an eavesdropper at the ISP sees only gateway-to-gateway encrypted packets.",
+          "notes": "~4 min. Definition: a VPN is an encrypted tunnel across a public network that joins a remote user or a branch to a private network as if directly connected. A tunnel carries one packet inside another: the original packet is encrypted and becomes the data of a new packet. VPN gateways are firewalls or routers with VPN support."
+        },
+        {
+          "type": "compare",
+          "tag": "5.2 · VPNs",
+          "title": "Two kinds of VPN",
+          "left": {
+            "heading": "Site-to-site",
+            "points": [
+              "Joins two networks",
+              "Gateway to gateway (Figure 5.4)",
+              "Usually IPSec tunnel mode (5.9)"
+            ]
+          },
+          "right": {
+            "heading": "Remote access",
+            "points": [
+              "Joins one laptop to the office",
+              "IPSec, OpenVPN (TLS) or WireGuard",
+              "Laptop is then \"inside\": needs strong login"
+            ]
+          },
+          "notes": "~6 min. Link to Unit 1: the Colonial Pipeline attack began with a VPN password. Ask: once a remote laptop connects, what can it reach? (Everything an inside PC can.) So a VPN account needs strong authentication."
+        },
+        {
+          "type": "concept",
+          "tag": "5.2 · Segmentation",
+          "title": "Segmentation limits the damage",
+          "points": [
+            "Separate parts: VLANs or subnets",
+            "Firewall or router rules between parts",
+            "Flat network: lab malware reaches marks DB",
+            "**Strong authentication**: one-time codes, Kerberos"
+          ],
+          "mermaid": "flowchart TB\n  LAB[Student lab segment] --> FW{Firewall}\n  FW -. only needed traffic .-> EX[Exam cell segment]",
+          "notes": "~5 min. Definition: segmentation divides a network into separate parts, such as a VLAN (a logical network on shared switches) or a subnet per department, with traffic between parts controlled by a firewall or router rules. Strong authentication proves identity with more than a reusable password: one-time codes, challenge-response or Kerberos tickets (Unit 3)."
+        },
+        {
+          "type": "table",
+          "tag": "5.2 · Other controls",
+          "title": "Pfleeger's other network controls",
+          "headers": [
+            "Control",
+            "What it does"
+          ],
+          "rows": [
+            [
+              "Redundancy",
+              "A second link or server"
+            ],
+            [
+              "Traffic flow security",
+              "Padding hides who talks to whom"
+            ],
+            [
+              "Router ACLs",
+              "Drop outside packets claiming an inside source"
+            ],
+            [
+              "Honeypot",
+              "A decoy (Unit 1's \"deflect\")"
+            ],
+            [
+              "Secure protocols",
+              "SSH, not Telnet"
+            ]
+          ],
+          "notes": "~5 min. Ask for each row: which threat from 5.1 does it answer? Router ACL: spoofing. Redundancy: DoS. Traffic flow security: eavesdropping on patterns. Secure protocols: sniffing."
+        },
+        {
+          "type": "activity",
+          "tag": "5.2 · Example",
+          "title": "Groups: match a control to each threat",
+          "mode": "groups",
+          "minutes": 10,
+          "steps": [
+            "Students sniff the hostel Wi-Fi",
+            "ARP spoofing in the lab",
+            "Staff log in to the marks system from home",
+            "Lab malware spreads to the exam cell",
+            "DDoS on results day"
+          ],
+          "notes": "~7 min. Groups of three; notes closed. Each group picks the control for each threat, then we compare with the next slide."
+        },
+        {
+          "type": "table",
+          "tag": "5.2 · Example",
+          "title": "Check: controls for the college",
+          "headers": [
+            "Threat",
+            "Control"
+          ],
+          "rows": [
+            [
+              "Sniffing hostel Wi-Fi",
+              "WPA3 (link) **and** HTTPS (end-to-end)"
+            ],
+            [
+              "ARP spoofing in the lab",
+              "TLS certificates"
+            ],
+            [
+              "Staff log in from home",
+              "Remote-access VPN, two-factor login"
+            ],
+            [
+              "Lab malware to exam cell",
+              "Separate segment behind a firewall"
+            ],
+            [
+              "DDoS on results day",
+              "ISP flood filtering, second link"
+            ]
+          ],
+          "notes": "~3 min. Compare with the groups' answers. Row 1: HTTPS keeps passwords safe even from someone who knows the Wi-Fi key. Row 2: a man in the middle cannot pose as the server."
+        },
+        {
+          "type": "warning",
+          "tag": "5.2 · Common mistake",
+          "title": "A VPN does not make you secure",
+          "wrong": {
+            "text": "\"We use a **VPN**, so we are secure.\""
+          },
+          "right": {
+            "text": "A VPN encrypts only the path between its two ends. Traffic is clear inside each office, a laptop can carry malware in, and a **stolen VPN password** gives an employee's access."
+          },
+          "notes": "~5 min. Ask the class for risks a VPN does not remove before showing the right side. Collect three."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Link: one hop; clear inside every node",
+            "End-to-end: encrypted all the way; headers readable",
+            "VPN: tunnel across the Internet; needs strong login",
+            "Segmentation limits how far an attacker spreads"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Where is the data in clear text with link encryption?",
+            "Give one risk a VPN does not remove."
+          ],
+          "answers": [
+            "Inside every intermediate node (switch, router, gateway).",
+            "Clear text inside each office; malware on the remote laptop; a stolen VPN password."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "Firewalls",
+      "topics": "5.3",
+      "objectives": [
+        "State the reference monitor rule for firewalls",
+        "Compare packet filter, stateful and proxy firewalls",
+        "Apply a rule table by first match",
+        "Find and fix a shadowed rule"
+      ],
+      "notes": "Session 4 of 8 (60 min). Today: firewall types, the DMZ, and first-match rule tables with the interactive page. The hardest idea of the unit: first match is not best match. Lab 8 follows this session.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.2 check",
+          "questions": [
+            "A bank's data passes through five routers owned by an ISP. Which kind of encryption protects it against a dishonest employee at the ISP, and why does the other kind not?",
+            "Explain why a VPN account without two-factor login is a serious risk, even though the VPN traffic is encrypted.",
+            "Which control in this topic would you choose to stop malware in a student lab from reaching the accounts office, and why?"
+          ],
+          "answers": [
+            "End-to-end. With link encryption each router decrypts to forward, so the ISP employee sees clear text.",
+            "The password opens a tunnel *into* the network with an employee's access; encryption protects the attacker too.",
+            "Segmentation: lab and accounts in separate segments with a firewall between them."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "bigidea",
+          "tag": "5.3 · Definition",
+          "title": "A firewall must be a reference monitor",
+          "statement": "A **firewall** filters all traffic between inside and outside, by an ordered **rule table**. It must be **always invoked**, **tamperproof**, and **small enough to check**.",
+          "sub": "A staff member's 4G hotspot bypasses it: then it protects nothing.",
+          "notes": "~3 min. Each rule has match conditions (protocol, source, destination, port) and an action (allow or deny). Pfleeger's reference monitor rule comes from Unit 3. Ask: what else could bypass the firewall? (Any second link, a USB modem.)"
+        },
+        {
+          "type": "table",
+          "tag": "5.3 · Types of firewall",
+          "title": "Three types of firewall",
+          "headers": [
+            "Criterion",
+            "Packet filter",
+            "Stateful",
+            "App. proxy"
+          ],
+          "rows": [
+            [
+              "Looks at",
+              "One packet's headers",
+              "Headers + state",
+              "Full content"
+            ],
+            [
+              "OSI layer",
+              "3-4",
+              "3-4",
+              "7"
+            ],
+            [
+              "Speed",
+              "Fastest",
+              "Fast",
+              "Slowest"
+            ],
+            [
+              "Stops fake \"reply\"",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "Blocks bad URL or file",
+              "No",
+              "No",
+              "Yes"
+            ],
+            [
+              "Example",
+              "Router ACL",
+              "iptables, ufw",
+              "Squid, mail gateway"
+            ]
+          ],
+          "notes": "~6 min. Definitions: a packet filter checks each packet alone on header fields. A stateful firewall also keeps a state table, so it allows a reply only if an inside host opened the connection. An application proxy speaks the protocol, receives the request itself, checks content and makes its own request. Pfleeger also names a guard (strict proxy) and a personal firewall (Windows Defender Firewall)."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.3 · Figure 5.5",
+          "title": "College network with a DMZ",
+          "mermaid": "flowchart LR\n  I((Internet)) --> FW{Firewall}\n  FW --> DMZ[DMZ 192.168.10.0/24: web .10, mail .25]\n  FW --> IN[Inside LAN 10.0.0.0/24]\n  IN -. limited .-> DMZ",
+          "caption": "Figure 5.5: `/24` = first 24 bits are the network, so 256 addresses (.0 to .255).",
+          "notes": "~4 min. Definition: a DMZ is a separate segment for servers outsiders must reach (web, mail, DNS). The Internet reaches the DMZ only on needed ports; the DMZ has only limited access inside. Web server 192.168.10.10, mail server 192.168.10.25. We use these addresses for the rest of the session."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.3 · Figure 5.6",
+          "title": "First match: the first rule that fits decides",
+          "mermaid": "flowchart LR\n  P[Packet arrives] --> R{Next rule matches?}\n  R -- yes --> A[Take that rule's action, stop]\n  R -- no --> M{More rules?}\n  M -- yes --> R\n  M -- no --> D[Default policy: deny]",
+          "caption": "Figure 5.6: later rules are never checked. Safe default: deny.",
+          "notes": "~3 min. Almost every firewall uses first match. If nothing matches, the default policy applies; the safe default is deny: everything not expressly permitted is forbidden."
+        },
+        {
+          "type": "table",
+          "tag": "5.3 · Rule table",
+          "title": "The college's first-draft rule table",
+          "headers": [
+            "#",
+            "Action",
+            "Proto",
+            "Source",
+            "Destination",
+            "Port"
+          ],
+          "rows": [
+            [
+              "1",
+              "allow",
+              "tcp",
+              "any",
+              "192.168.10.10",
+              "443"
+            ],
+            [
+              "2",
+              "allow",
+              "tcp",
+              "any",
+              "192.168.10.10",
+              "80"
+            ],
+            [
+              "3",
+              "deny",
+              "any",
+              "203.0.113.0/24",
+              "any",
+              "any"
+            ],
+            [
+              "4",
+              "allow",
+              "tcp",
+              "any",
+              "192.168.10.25",
+              "25"
+            ],
+            [
+              "5",
+              "allow",
+              "tcp",
+              "10.0.0.0/24",
+              "any",
+              "22"
+            ],
+            [
+              "6",
+              "deny",
+              "any",
+              "any",
+              "any",
+              "any"
+            ]
+          ],
+          "mono": [
+            3,
+            4
+          ],
+          "notes": "~2 min. Rules 1-2: anyone reaches the web server (HTTPS, HTTP). Rule 3 is meant to block 203.0.113.0/24, which attacked the college last month. Rule 4: other mail servers deliver mail (SMTP). Rule 5: inside machines use SSH. Rule 6: default deny, written out."
+        },
+        {
+          "type": "table",
+          "tag": "5.3 · Example",
+          "title": "Deciding packets A, C and D",
+          "headers": [
+            "Packet",
+            "Proto, source → dest:port",
+            "Decided by"
+          ],
+          "rows": [
+            [
+              "A",
+              "tcp 198.51.100.7 → .10.10:443",
+              "Rule 1 allow"
+            ],
+            [
+              "C",
+              "tcp 203.0.113.9 → .10.25:25",
+              "Rules 1-2 fail on dest; **rule 3 deny**"
+            ],
+            [
+              "D",
+              "tcp 10.0.0.15 → .10.25:22",
+              "Rule 4 fails on port; **rule 5 allow**"
+            ]
+          ],
+          "reveal": true,
+          "caption": "Destinations shortened: .10.10 = 192.168.10.10, .10.25 = 192.168.10.25.",
+          "notes": "~5 min. Board, with the draft table still visible on paper. Students read the rules aloud in order and stop at the first that fits; nobody may look ahead. A: every field of rule 1 matches. C: source is inside 203.0.113.0/24, everything else is any. D: rules 1-3 fail, rule 4 fails on port (22, not 25)."
+        },
+        {
+          "type": "activity",
+          "tag": "5.3 · Interactive",
+          "title": "Interactive: firewall-rules.html",
+          "mode": "class",
+          "minutes": 12,
+          "steps": [
+            "**First draft**: load packet B, predict, press **Step**",
+            "Click **Fixed table**, predict, press **Run**",
+            "Delete the last line; send packet E. What decides?"
+          ],
+          "notes": "~12 min. Project the page with First draft. (a) Packet B is tcp from 203.0.113.9 to 192.168.10.10 port 443: the class predicts, then Step down the table: rule 1 allow, because source any includes the attacker; rule 3 is never reached. Rule 3 is shadowed. (b) Fixed table moves the deny to the top: predict, Run: rule 1 deny. (c) Delete the explicit deny and send packet E (udp from 198.51.100.7 to .10.10 port 53): no rule matches, so the default deny decides."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 2 · 5.3",
+          "question": "The draft table of 5.3 receives tcp from 203.0.113.9 to 192.168.10.10 port 80. What happens?",
+          "options": [
+            "Rule 3 denies it, because it is from the attacker network",
+            "Rule 2 allows it",
+            "Rule 6 denies it",
+            "Rule 1 allows it"
+          ],
+          "answer": "B",
+          "explain": "Rule 1 fails on port (443). Rule 2 matches first: source \"any\" includes the attacker.",
+          "notes": "~8 min. Students use the draft table on their fill-in sheet (item 4), or show the first-draft rule table slide again. Vote, pairs discuss, vote again. A: 'the firewall finds the most specific rule'. C: students think a denied source falls through to the default deny. D: they match on destination only and ignore the port (443 vs 80)."
+        },
+        {
+          "type": "table",
+          "tag": "5.3 · Try box",
+          "title": "The fixed rule table",
+          "headers": [
+            "#",
+            "Action",
+            "Proto",
+            "Source",
+            "Destination",
+            "Port"
+          ],
+          "rows": [
+            [
+              "1",
+              "deny",
+              "any",
+              "203.0.113.0/24",
+              "any",
+              "any"
+            ],
+            [
+              "2",
+              "allow",
+              "tcp",
+              "any",
+              "192.168.10.10",
+              "443"
+            ],
+            [
+              "3",
+              "allow",
+              "tcp",
+              "any",
+              "192.168.10.10",
+              "80"
+            ],
+            [
+              "4",
+              "allow",
+              "tcp",
+              "any",
+              "192.168.10.25",
+              "25"
+            ],
+            [
+              "5",
+              "allow",
+              "tcp",
+              "10.0.0.0/24",
+              "any",
+              "22"
+            ],
+            [
+              "6",
+              "deny",
+              "any",
+              "any",
+              "any",
+              "any"
+            ]
+          ],
+          "mono": [
+            3,
+            4
+          ],
+          "caption": "The deny for the attacker network moved to the top; the others move down by one.",
+          "notes": "~1 min. Leave this on screen while students work the next task."
+        },
+        {
+          "type": "activity",
+          "tag": "5.3 · Try box",
+          "title": "Your turn: three more packets",
+          "mode": "individual",
+          "minutes": 7,
+          "steps": [
+            "F: tcp 10.0.0.15 → 192.168.10.10 port 23",
+            "G: tcp 203.0.113.50 → 192.168.10.25 port 25",
+            "H: tcp 172.16.5.5 → 192.168.10.25 port 25",
+            "Give the rule number and the action"
+          ],
+          "notes": "~5 min. Use the fixed table on the previous slide (also on the fill-in sheet). Alone 4 min, then compare. Answers on the next slide."
+        },
+        {
+          "type": "table",
+          "tag": "5.3 · Try box",
+          "title": "Check: packets F, G and H",
+          "headers": [
+            "Packet",
+            "Decided by"
+          ],
+          "rows": [
+            [
+              "F",
+              "Rules 2-3 fail on port, 4 on dest, 5 on port: **rule 6 deny**"
+            ],
+            [
+              "G",
+              "Source in 203.0.113.0/24: **rule 1 deny**"
+            ],
+            [
+              "H",
+              "Rule 4 matches tcp to mail server port 25: **rule 4 allow**"
+            ]
+          ],
+          "notes": "~1 min. F is Telnet; nothing allows port 23, so the default deny catches it."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Firewall = reference monitor: always invoked, tamperproof",
+            "Filter: headers; stateful: + state table; proxy: content",
+            "First match decides; order is part of the policy",
+            "Specific denies above broad allows; end with deny"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why does rule order matter?",
+            "What should the last rule be?"
+          ],
+          "answers": [
+            "The first matching rule decides, so a broad allow above a narrow deny shadows the deny.",
+            "A default deny: `deny any any any any`."
+          ],
+          "notes": "~4 min. Collect the slips. Lab 8 brief: ufw on the lab VM; the notes' commands add the deny for 203.0.113.0/24 last, so it has the same shadowing fault. Fix it with ufw insert 1 deny from 203.0.113.0/24 (after deleting rule 3), then test with nmap from a second VM."
+        }
+      ]
+    },
+    {
+      "title": "Intrusion detection",
+      "topics": "5.4",
+      "objectives": [
+        "Tell an IDS from an IPS",
+        "Compare signature and anomaly detection; define false positive and negative",
+        "Place a NIDS and a HIDS and say what each can see",
+        "Read a Snort rule and apply a 3σ threshold"
+      ],
+      "notes": "Session 5 of 8 (60 min). Today: the IDS, the CCTV of the network. Signature vs anomaly, NIDS vs HIDS, a Snort rule, and a threshold detector in Python. Lab 10 (Snort) follows.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.3",
+          "questions": [
+            "Explain why a stateful firewall can drop a packet with the ACK flag set that arrives from outside, while a simple packet filter cannot tell whether to drop it.",
+            "A firewall's last rule is `allow any any any any`. What goes wrong, and what should the last rule be?",
+            "Draft table: tcp from 198.51.100.7 to 192.168.10.25 port 25. Which rule decides?"
+          ],
+          "answers": [
+            "The stateful firewall drops an ACK that matches no connection in its state table. A filter sees each packet alone.",
+            "Everything not denied earlier is allowed, so any forgotten service is open. Last rule: a default deny.",
+            "Rules 1-2 fail on destination, rule 3 on source; **rule 4 allow**."
+          ],
+          "notes": "~5 min. Alone, then compare. Q3 uses the draft table from session 4."
+        },
+        {
+          "type": "bigidea",
+          "tag": "5.4 · Definition",
+          "title": "The firewall prevents, the IDS detects",
+          "statement": "An **IDS** watches traffic or host activity, detects signs of attack, and **raises an alert**. An **IPS** sits in the traffic path and can also **block**.",
+          "sub": "Port 443 must stay open; an attack can come through it. Banks have locks and CCTV.",
+          "notes": "~3 min. Unit 1's prevent and detect. An IDS also sees what insiders do."
+        },
+        {
+          "type": "table",
+          "tag": "5.4 · Signature vs anomaly",
+          "title": "Signature-based vs anomaly-based IDS",
+          "headers": [
+            "Criterion",
+            "Signature",
+            "Anomaly"
+          ],
+          "rows": [
+            [
+              "Detects",
+              "Known attacks only",
+              "Also new (zero-day), if unusual"
+            ],
+            [
+              "False positives",
+              "Few",
+              "More: unusual ≠ malicious"
+            ],
+            [
+              "False negatives",
+              "New or changed attacks",
+              "Slow attacks that look normal"
+            ],
+            [
+              "Needs",
+              "Frequent signature updates",
+              "Clean training; retraining"
+            ],
+            [
+              "Explains alert",
+              "Names the signature",
+              "Often only \"unusual\""
+            ],
+            [
+              "Example",
+              "Snort, Suricata",
+              "Login-rate profiles; Zeek"
+            ]
+          ],
+          "notes": "~6 min. Definitions: a signature (misuse) IDS compares activity with a database of known attack patterns, such as a byte string. An anomaly (heuristic) IDS learns a profile of normal behavior and alerts when activity differs too much."
+        },
+        {
+          "type": "compare",
+          "tag": "5.4 · Definition",
+          "title": "Two ways an IDS can be wrong",
+          "left": {
+            "heading": "False positive",
+            "points": [
+              "Alert on **harmless** activity",
+              "A student mistypes a password",
+              "Too many: alerts get ignored"
+            ]
+          },
+          "right": {
+            "heading": "False negative",
+            "points": [
+              "An attack the IDS **misses**",
+              "A new attack with no signature",
+              "Gives false confidence"
+            ]
+          },
+          "notes": "~4 min. Every IDS trades one against the other. Ask: which is worse for a bank? (Both: misses lose money, floods of false alarms get ignored.)"
+        },
+        {
+          "type": "diagram",
+          "tag": "5.4 · Figure 5.7",
+          "title": "Placing a NIDS and a HIDS",
+          "mermaid": "flowchart LR\n  I((Internet)) --> FW{Firewall} --> SW[DMZ switch] --> WEB[Web server]\n  SW -. mirror port .-> N[NIDS sensor]\n  FW --> DB[Marks DB server + HIDS]\n  N --> C[Alert console]\n  DB --> C",
+          "caption": "Figure 5.7: NIDS sees many hosts but not inside TLS; HIDS sees one host after decryption.",
+          "notes": "~7 min. Definitions: a NIDS is a sensor on a segment that reads copies of all packets passing it, from a switch's mirror port or a tap. A HIDS runs on one computer and watches its logs, system calls and files, for example hashes of system files. HIDS must be installed on every host, and an attacker who takes the host can switch it off. Stealth mode: the sensor has no IP address on the watched network, so attackers cannot find or attack it."
+        },
+        {
+          "type": "code",
+          "tag": "5.4 · Snort signature",
+          "title": "Reading a Snort rule",
+          "code": "alert tcp $EXTERNAL_NET any -> $HOME_NET 80\n  (msg:\"Possible SQL injection UNION SELECT\";\n   flow:to_server,established;\n   content:\"UNION SELECT\"; nocase;\n   sid:1000001; rev:1;)",
+          "highlight": [
+            1,
+            4
+          ],
+          "callouts": [
+            "Header: action, proto, source, port, →, dest, port",
+            "`content` + `nocase`: payload contains it, any case",
+            "`sid` ≥ 1,000,000 for local rules",
+            "`UNION/**/SELECT` slips past: false negative"
+          ],
+          "notes": "~8 min. The rule is one line in the file; split here to fit. Read it field by field: alert on tcp from any outside address and port, to port 80 on the college network, when the connection is established and going to the server, if the payload contains UNION SELECT in any case. msg is the alert text, rev the revision. It looks for SQL injection: typing SQL into a form field so the database runs it (Unit 4). An attacker who writes UNION/**/SELECT slips past it: the reason signatures are never complete."
+        },
+        {
+          "type": "code",
+          "tag": "5.4 · Anomaly code",
+          "title": "Anomaly detection: alert above μ + 3σ",
+          "code": "import statistics\n\n# Failed logins per 10 minutes, normal week\nbaseline = [4, 6, 5, 3, 7, 5, 4, 6, 5, 5]\nmean = statistics.mean(baseline)\nsd = statistics.pstdev(baseline)   # population sd\nthreshold = mean + 3 * sd\nprint(f\"mean {mean:.2f}, sd {sd:.2f}, threshold {threshold:.2f}\")\n\nfor count in [6, 9, 48]:           # three new windows\n    print(count, \"ALERT\" if count > threshold else \"normal\")",
+          "highlight": [
+            6,
+            7,
+            11
+          ],
+          "notes": "~6 min. Threshold T = μ + 3σ, where μ is the mean and σ the population standard deviation of the baseline. A simple anomaly detector learns the mean (average) and standard deviation (typical spread) of a measurement. Before running, ask the class to predict whether 6, 9 and 48 raise an alert. Then run: mean 5.00, sd 1.10, threshold 8.29."
+        },
+        {
+          "type": "table",
+          "tag": "5.4 · Example",
+          "title": "Reading the detector's alerts",
+          "lead": "Threshold T = 5.00 + 3 × 1.10 = **8.29**",
+          "headers": [
+            "Window",
+            "Output",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "6",
+              "normal",
+              "Below 8.29"
+            ],
+            [
+              "48",
+              "ALERT",
+              "Password guessing: true positive"
+            ],
+            [
+              "9",
+              "ALERT",
+              "Maybe one forgetful student: false positive"
+            ]
+          ],
+          "reveal": true,
+          "caption": "Multiplier 4 (T ≈ 9.38) removes the 9 alert but lets slow attacks hide.",
+          "notes": "~4 min. Reveal row by row after the program runs. Discuss window 9: if it is one student who forgot a new password, it is a false positive, the price of catching attacks you have never seen. Every IDS trades false positives against false negatives."
+        },
+        {
+          "type": "activity",
+          "tag": "5.4 · Try box",
+          "title": "Your turn: a new baseline",
+          "mode": "individual",
+          "minutes": 7,
+          "steps": [
+            "Baseline **10, 12, 11, 9, 13**; mean 11.00",
+            "Deviations: -1, 1, 0, -2, 2. Find σ",
+            "Find T = μ + 3σ to two decimal places",
+            "Do windows of **14** and **16** raise an alert?"
+          ],
+          "notes": "~6 min. Alone 4 min, then compare. Answer on the next slide."
+        },
+        {
+          "type": "table",
+          "tag": "5.4 · Try box",
+          "title": "Check: the new baseline",
+          "headers": [
+            "Step",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Squared deviations",
+              "1, 1, 0, 4, 4; sum 10"
+            ],
+            [
+              "σ",
+              "√(10 / 5) = 1.41"
+            ],
+            [
+              "T",
+              "11.00 + 3 × 1.41 = 15.24"
+            ],
+            [
+              "Windows",
+              "14 normal; 16 ALERT"
+            ]
+          ],
+          "notes": "~1 min. 15.24 comes from full precision (σ = 1.414...)."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 3 · 5.4",
+          "question": "A college's IDS raises 200 alerts a day, almost all of them on students mistyping passwords. Which statement is right?",
+          "options": [
+            "It is a signature IDS with an old database",
+            "These are false negatives",
+            "It is likely an anomaly IDS with too low a threshold; raising it cuts false positives but may hide slow attacks",
+            "Switching to a HIDS would remove them"
+          ],
+          "answer": "C",
+          "explain": "Harmless activity flagged = false positives, typical of anomaly IDS. Raising the threshold trades them for misses.",
+          "notes": "~5 min. Quick vote, pairs, revote. A: signature IDS give few false positives. B: students mix up the two error types. D: the sensor's location does not change what counts as unusual."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "IDS alerts; IPS also blocks",
+            "Signature: known attacks, few false alarms",
+            "Anomaly: new attacks too, more false positives",
+            "NIDS: many hosts, not inside TLS; HIDS: one host",
+            "Threshold T = μ + 3σ"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Define a false positive.",
+            "Why can a NIDS not see an attack inside HTTPS?"
+          ],
+          "answers": [
+            "An alert on harmless activity.",
+            "HTTPS encrypts the payload with TLS, so the NIDS sees only encrypted bytes."
+          ],
+          "notes": "~4 min. Collect the slips. Lab 10 brief: save the rule in /etc/snort/rules/local.rules, test the config with snort -T, run with -A console, trigger from another VM with curl. Snort 3 uses snort.lua, not snort.conf: check the lab's version."
+        }
+      ]
+    },
+    {
+      "title": "Secure e-mail and protocol layers",
+      "topics": "5.5, 5.6",
+      "objectives": [
+        "List the threats to e-mail and the goal each breaks",
+        "Tell transport TLS from end-to-end e-mail security",
+        "Place security protocols on the OSI and TCP/IP layers",
+        "Recall the common port numbers"
+      ],
+      "notes": "Session 6 of 8 (60 min). Today: e-mail's path and threats, the link vs end-to-end choice again, then the layer map that ties all the unit's protocols together, and a port-number drill. Lab 9 (PHP mail) follows.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.4 check",
+          "questions": [
+            "A new worm uses a flaw nobody has seen before. Which kind of IDS might detect it, and why can the other kind not?",
+            "Why can a NIDS on the DMZ switch not read an attack sent inside HTTPS, while a HIDS on the web server can?",
+            "Rewrite the Snort rule's header so it watches port 443 on host `192.168.10.10` only. Would it then detect the SQL injection? Explain."
+          ],
+          "answers": [
+            "Anomaly: the worm's traffic looks unusual. Signature: no signature exists yet.",
+            "HTTPS encrypts the payload; the HIDS sees the request after decryption, in the server's logs.",
+            "`alert tcp $EXTERNAL_NET any -> 192.168.10.10 443`. No: 443 is TLS, so \"UNION SELECT\" never appears."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.5 · Figure 5.8",
+          "title": "The path of an e-mail",
+          "mermaid": "flowchart TB\n  A[Sender MUA] -- SMTP submit 587 --> M1[Sender MTA]\n  M1 -- SMTP 25 --> M2[Receiver MTA]\n  M2 -- IMAP 993 / POP3 995 --> B[Receiver MUA]",
+          "caption": "Figure 5.8: MUA = mail program; MTA = mail server. SMTP (1982) trusts the \"From:\" line.",
+          "notes": "~3 min. A teacher e-mails exam marks to the exam cell through two or three mail servers: who can read it? Secure e-mail gives confidentiality, integrity, sender authenticity and, where needed, non-repudiation (the sender cannot later deny sending it). Ordinary e-mail gives none: SMTP was designed in 1982 for a small trusted network; From: is whatever the sender types."
+        },
+        {
+          "type": "table",
+          "tag": "5.5 · Threat table",
+          "title": "Threats to e-mail",
+          "headers": [
+            "Threat",
+            "Goal broken",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Interception",
+              "Confidentiality",
+              "Reading mail on a server or link"
+            ],
+            [
+              "Blocking delivery",
+              "Availability",
+              "A compromised server drops mail"
+            ],
+            [
+              "Content modification",
+              "Integrity",
+              "Changed bank account in an invoice"
+            ],
+            [
+              "Forgery of origin",
+              "Authenticity",
+              "Fake \"From: principal\", gift cards"
+            ],
+            [
+              "Replay",
+              "Integrity",
+              "Old \"approve payment\" resent"
+            ],
+            [
+              "Repudiation",
+              "Non-repudiation",
+              "Sender denies sending"
+            ],
+            [
+              "Spam and phishing",
+              "People, availability",
+              "Fake eSewa page by e-mail"
+            ]
+          ],
+          "notes": "~4 min. Pfleeger's list. Ask the class for one real example of forgery they have seen."
+        },
+        {
+          "type": "compare",
+          "tag": "5.5 · Two levels",
+          "title": "Transport TLS vs end-to-end e-mail",
+          "left": {
+            "heading": "Transport (STARTTLS, IMAPS)",
+            "points": [
+              "TLS on each hop",
+              "Protected on the wire",
+              "**Clear text on every server**"
+            ]
+          },
+          "right": {
+            "heading": "End-to-end (PGP, S/MIME)",
+            "points": [
+              "Message itself signed and encrypted",
+              "Protected on every server",
+              "Opened only by the receiver"
+            ]
+          },
+          "notes": "~3 min. This is the link vs end-to-end choice of 5.2 again. Ask: who can read the marks with transport TLS only? (Any administrator or intruder on each mail server.)"
+        },
+        {
+          "type": "concept",
+          "tag": "5.5 · Forged senders",
+          "title": "SPF, DKIM, DMARC: who may send for a domain",
+          "points": [
+            "**SPF**: lists servers allowed to send",
+            "**DKIM**: sending server signs; key in DNS",
+            "**DMARC**: what to do when checks fail",
+            "Prove the *domain*, not the *person*",
+            "Neither encrypts the message"
+          ],
+          "notes": "~3 min. They stop outsiders forging @college.edu.np, but neither hide content nor prove which teacher sent the mail."
+        },
+        {
+          "type": "activity",
+          "tag": "5.5 · Example",
+          "title": "Pairs: protecting the marks e-mail",
+          "mode": "pairs",
+          "minutes": 7,
+          "steps": [
+            "Risk: marks confidential; changed mark = serious harm",
+            "Is transport TLS alone enough?",
+            "What do SPF, DKIM and DMARC add?",
+            "Decide: which protection, and why?"
+          ],
+          "notes": "~6 min. Pairs decide step 4 themselves; take two answers before the next slide."
+        },
+        {
+          "type": "table",
+          "tag": "5.5 · Example",
+          "title": "Check: the marks e-mail",
+          "headers": [
+            "Option",
+            "Verdict"
+          ],
+          "rows": [
+            [
+              "Transport TLS alone",
+              "Each hop safe; file readable on every server"
+            ],
+            [
+              "SPF, DKIM, DMARC",
+              "Stop domain forgery; no secrecy, no person"
+            ],
+            [
+              "**Decision**",
+              "Sign and encrypt end-to-end: S/MIME or PGP"
+            ]
+          ],
+          "caption": "The signature proves who sent it unchanged; the encryption keeps it secret on the servers.",
+          "notes": "~1 min. S/MIME with college-issued certificates, or PGP."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.6 · Figure 5.9",
+          "title": "OSI, TCP/IP and their security protocols",
+          "mermaid": "flowchart LR\n  O7[OSI 5-7: Session, Presentation, Application] --- T4[TCP/IP: Application] --- S4[PGP, S/MIME, SSH, HTTPS]\n  O4[OSI 4: Transport] --- T3[TCP/IP: Transport] --- S3[SSL/TLS]\n  O3[OSI 3: Network] --- T2[TCP/IP: Internet] --- S2[IPSec]\n  O2[OSI 1-2: Physical, Data link] --- T1[TCP/IP: Link] --- S1[WPA2/WPA3, 802.1X]",
+          "caption": "Figure 5.9 (redrawn as rows): OSI layers, TCP/IP layer, security protocol.",
+          "notes": "~5 min. Definitions: a network model divides communication into layers. OSI has seven: physical, data link, network, transport, session, presentation, application. TCP/IP has four: link, internet, transport, application. A security protocol adds confidentiality, integrity or authentication at one layer. Ask: why are there so many security protocols? (Each protects a different layer.)"
+        },
+        {
+          "type": "table",
+          "tag": "5.6 · Layer table",
+          "title": "What each layer's protocol protects",
+          "headers": [
+            "OSI",
+            "TCP/IP",
+            "Unit",
+            "Protocol",
+            "Protects"
+          ],
+          "rows": [
+            [
+              "5-7",
+              "Application",
+              "Message",
+              "PGP, S/MIME, SSH",
+              "One app's messages"
+            ],
+            [
+              "4",
+              "Transport",
+              "Segment",
+              "SSL/TLS",
+              "One connection"
+            ],
+            [
+              "3",
+              "Internet",
+              "Packet",
+              "IPSec",
+              "All IP traffic"
+            ],
+            [
+              "1-2",
+              "Link",
+              "Frame",
+              "WPA2/WPA3, 802.1X",
+              "One link (hop)"
+            ]
+          ],
+          "notes": "~6 min. 802.1X is a login before a switch port or Wi-Fi is opened. TLS sits just above TCP. Ask before reading the Protects column: why does IPSec cover more traffic than TLS? (It protects every packet, for every program.)"
+        },
+        {
+          "type": "bigidea",
+          "tag": "5.6 · Rule of thumb",
+          "title": "Higher knows users, lower covers more",
+          "statement": "The **higher** the layer, the more it knows about users and messages, but each application must add it. The **lower** the layer, the more traffic it covers, but it knows nothing about users.",
+          "sub": "PGP signs *this e-mail* from *this person*; IPSec covers every program on the host.",
+          "notes": "~4 min. Misconception to mention: TLS does not replace TCP; it runs on top of TCP. Draw TLS as a pipe inside the TCP pipe."
+        },
+        {
+          "type": "table",
+          "tag": "5.6 · Port table",
+          "title": "Ports: remote login, web and mail",
+          "headers": [
+            "Port",
+            "Service",
+            "Secure version"
+          ],
+          "rows": [
+            [
+              "20, 21",
+              "FTP (clear text)",
+              "SFTP (22) or FTPS (990)"
+            ],
+            [
+              "22",
+              "SSH",
+              "Already secure"
+            ],
+            [
+              "23",
+              "Telnet (clear text)",
+              "Replace with SSH (22)"
+            ],
+            [
+              "25",
+              "SMTP (server to server)",
+              "STARTTLS on 25"
+            ],
+            [
+              "80",
+              "HTTP",
+              "HTTPS (443)"
+            ],
+            [
+              "110 / 143",
+              "POP3 / IMAP",
+              "POP3S 995 / IMAPS 993"
+            ],
+            [
+              "465 / 587",
+              "Mail submission",
+              "Implicit TLS / STARTTLS"
+            ]
+          ],
+          "notes": "~3 min. Drill: call out a service, the class shouts the port. Ports 0-1023 are the well-known ports, assigned by IANA. Firewall rules, Nmap results and Snort rules all use these numbers."
+        },
+        {
+          "type": "table",
+          "tag": "5.6 · Port table",
+          "title": "Ports: names, devices, VPN, databases",
+          "headers": [
+            "Port",
+            "Service",
+            "Note"
+          ],
+          "rows": [
+            [
+              "53 (UDP, TCP)",
+              "DNS",
+              "DNS over TLS (853)"
+            ],
+            [
+              "67, 68 (UDP)",
+              "DHCP",
+              "Address assignment"
+            ],
+            [
+              "161 (UDP)",
+              "SNMP",
+              "Use SNMPv3 security"
+            ],
+            [
+              "443",
+              "HTTPS",
+              "HTTP over TLS"
+            ],
+            [
+              "500, 4500 (UDP)",
+              "IKE for IPSec",
+              "4500 when NAT in path"
+            ],
+            [
+              "3306",
+              "MySQL",
+              "Never open to the Internet"
+            ],
+            [
+              "3389",
+              "RDP",
+              "Only through a VPN"
+            ]
+          ],
+          "notes": "~3 min. Keep drilling, mixing both tables."
+        },
+        {
+          "type": "code",
+          "tag": "5.6 · Example",
+          "title": "Reading the Lab 6 Nmap result",
+          "code": "PORT    STATE SERVICE\n21/tcp  open  ftp\n22/tcp  open  ssh\n23/tcp  open  telnet\n25/tcp  open  smtp\n80/tcp  open  http",
+          "highlight": [
+            2,
+            4
+          ],
+          "callouts": [
+            "21 FTP, 23 Telnet: clear text; close, use SFTP/SSH",
+            "22 SSH: keep, only from inside (rule 5)",
+            "25 SMTP: only on a mail server",
+            "80 HTTP: only redirect to 443"
+          ],
+          "notes": "~4 min. The Lab 6 SYN scan output (shape marked [verify] in the notes). Ask the class to decide each port with the port table before showing the callouts. Lab 7 proved the Telnet leak."
+        },
+        {
+          "type": "activity",
+          "tag": "5.6 · Check Q2",
+          "title": "WPA3 vs TLS in the café",
+          "mode": "individual",
+          "minutes": 5,
+          "task": "Why can WPA3 not protect your password from the owner of the café's network, while TLS can?",
+          "notes": "~5 min. Alone 3 min, then two answers. Expected: WPA3 is link encryption between the laptop and the access point, and the café's access point decrypts it. TLS is end-to-end between the browser and the server, so the café cannot read it."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "Plain e-mail: no confidentiality, integrity or authenticity",
+            "STARTTLS per hop; PGP/S/MIME end-to-end",
+            "SPF, DKIM, DMARC prove the domain only",
+            "Application PGP · transport TLS · network IPSec · link WPA3",
+            "Learn the well-known ports"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why is STARTTLS on every hop not end-to-end?",
+            "Give the ports of SMTP, DNS and RDP."
+          ],
+          "answers": [
+            "Every mail server decrypts and stores the message as clear text.",
+            "SMTP 25, DNS 53, RDP 3389."
+          ],
+          "notes": "~4 min. Collect the slips. Lab 9 brief: PHPMailer sends through SMTP with STARTTLS on 587 and a login; the password comes from an environment variable, never the code. Capture the session in Wireshark: after STARTTLS everything is encrypted."
+        }
+      ]
+    },
+    {
+      "title": "PGP, S/MIME and TLS",
+      "topics": "5.7, 5.8",
+      "objectives": [
+        "Explain PGP's four steps and hybrid encryption",
+        "Compare the PGP and S/MIME trust models",
+        "Trace a TLS 1.3 handshake",
+        "Explain forward secrecy with Diffie-Hellman"
+      ],
+      "notes": "Session 7 of 8 (60 min). Today: the application-layer protocols PGP and S/MIME, then TLS at the transport layer, with toy RSA and toy Diffie-Hellman numbers.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.6",
+          "questions": [
+            "Give the ports of SSH, SMTP, HTTPS and IMAPS.",
+            "At which layer does IPSec sit?"
+          ],
+          "answers": [
+            "SSH 22, SMTP 25, HTTPS 443, IMAPS 993.",
+            "The network layer (internet layer in TCP/IP)."
+          ],
+          "notes": "~5 min. Quick fire, then a neighbour check."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.7 · Figure 5.10",
+          "title": "PGP at the sender",
+          "mermaid": "flowchart LR\n  M[Message] --> H[Hash, sign with sender private key]\n  H --> Z[Compress ZIP]\n  Z --> E[Encrypt with random session key]\n  K[Session key] --> W[Encrypt with receiver public key]\n  E --> R[Radix-64 encode]\n  W --> R\n  R --> OUT[E-mail]",
+          "caption": "Figure 5.10: sign, compress, encrypt, encode.",
+          "notes": "~4 min. Definitions: PGP (Pretty Good Privacy), Phil Zimmermann 1991, now OpenPGP, signs and encrypts mail and files with a web of trust (users sign each other's keys). S/MIME signs and encrypts MIME mail with X.509 certificates issued by a certificate authority (CA), a trusted organization that signs public keys."
+        },
+        {
+          "type": "algorithm",
+          "tag": "5.7 · PGP",
+          "title": "PGP's four steps",
+          "steps": [
+            "**Sign**: hash (SHA-256), encrypt hash with sender's private key",
+            "**Compress** message and signature with ZIP",
+            "**Encrypt** with a one-time session key (AES); encrypt that key with receiver's public key",
+            "**Encode** with radix-64 for text-only mail"
+          ],
+          "points": [
+            "Compress *before* encrypting: shorter, fewer patterns",
+            "**Hybrid**: fast symmetric for the message, slow public-key for the key"
+          ],
+          "notes": "~5 min. Ask: why compress before encrypting? (Encrypted data looks random and does not compress; compression removes patterns that help cryptanalysis.) Misconception: PGP does not encrypt the whole message with the receiver's public key; that is far too slow."
+        },
+        {
+          "type": "table",
+          "tag": "5.7 · Trust table",
+          "title": "PGP vs S/MIME: how you trust a key",
+          "headers": [
+            "Criterion",
+            "PGP / OpenPGP",
+            "S/MIME"
+          ],
+          "rows": [
+            [
+              "Trust model",
+              "Web of trust",
+              "Hierarchy: CA signs X.509"
+            ],
+            [
+              "Who issues keys",
+              "Each user",
+              "A CA (or the organization's)"
+            ],
+            [
+              "Typical users",
+              "Individuals, journalists",
+              "Companies, universities"
+            ],
+            [
+              "Format",
+              "OpenPGP, radix-64 armor",
+              "CMS inside MIME"
+            ]
+          ],
+          "notes": "~4 min. S/MIME uses the same hybrid idea; the message is packed in CMS (Cryptographic Message Syntax) as a MIME part. A clear-signed message keeps the text readable. Ask: a university wants to revoke keys when staff leave; which? (S/MIME: its own CA.)"
+        },
+        {
+          "type": "code",
+          "tag": "5.7 · Example",
+          "title": "PGP in miniature with toy RSA keys",
+          "code": "import hashlib\n\nalice_n, alice_e, alice_d = 2773, 17, 157   # p=47, q=59\nbob_n, bob_e, bob_d = 3233, 17, 2753        # p=61, q=53\nmessage = b\"Exam marks sheet attached. - Alice\"\n\n# 1. Sign with Alice's PRIVATE key\ndigest = hashlib.sha256(message).digest()\nh = int.from_bytes(digest, \"big\") % alice_n\nsignature = pow(h, alice_d, alice_n)\n# 2. Wrap the session key with Bob's PUBLIC key\nsession_key = 65\nwrapped_key = pow(session_key, bob_e, bob_n)\nprint(\"hash\", h, \"signature\", signature, \"wrapped key\", wrapped_key)\n# Bob: unwrap with PRIVATE key, check with Alice's PUBLIC key\nprint(\"session key\", pow(wrapped_key, bob_d, bob_n))\nprint(\"signature valid:\", pow(signature, alice_e, alice_n) == h)\n# Output: hash 2523 signature 1700 wrapped key 2790, then 65, True",
+          "highlight": [
+            10,
+            13,
+            16
+          ],
+          "notes": "~7 min. Output: hash 2523 signature 1700 wrapped key 2790 / session key 65 / signature valid: True. Run it. Students check pow(2790, 2753, 3233) = 65 themselves in Python. Only Bob's private key 2753 turns 2790 back into 65. Bob then decrypts the message, hashes it himself and compares with 1700^17 mod 2773. Real keys are 2048 bits or more, and real PGP pads the hash and key before RSA: never use raw toy RSA."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.8 · Figure 5.11",
+          "title": "TLS 1.3 handshake (simplified)",
+          "mermaid": "sequenceDiagram\n  participant C as Browser\n  participant S as Server\n  C->>S: ClientHello: versions, ciphers, random, key share A\n  S->>C: ServerHello: chosen cipher, random, key share B\n  Note over C,S: Both compute the same secret from A and B\n  S->>C: Certificate, CertificateVerify, Finished (encrypted)\n  C->>S: Finished (encrypted)\n  C->>S: Application data (encrypted)",
+          "caption": "Figure 5.11: CertificateVerify proves the server owns its certificate; Finished detects changes.",
+          "notes": "~5 min. Definition: TLS creates a secure channel between two programs over TCP. The handshake authenticates and agrees keys; the record protocol encrypts and protects data. Walk the four steps: ClientHello (versions, cipher suites, random, key share), ServerHello, Certificate + CertificateVerify (signature over the handshake with the private key), Finished (a MAC over the handshake). SSL 2.0/3.0, TLS 1.0/1.1 are deprecated (RFC 8996): enable only TLS 1.2 and 1.3."
+        },
+        {
+          "type": "code",
+          "tag": "5.8 · Diffie-Hellman",
+          "title": "Toy Diffie-Hellman: the key share",
+          "code": "p, g = 23, 5        # public prime, generator\na, b = 6, 15        # secret: client, server\nA = pow(g, a, p)    # in ClientHello\nB = pow(g, b, p)    # in ServerHello\nprint(\"A =\", A, \" B =\", B)\nprint(\"client key:\", pow(B, a, p),\n      \" server key:\", pow(A, b, p))",
+          "highlight": [
+            3,
+            4,
+            6,
+            7
+          ],
+          "callouts": [
+            "Output: A = 8, B = 19",
+            "Both compute key 2",
+            "Eavesdropper sees 23, 5, 8, 19, not 6 or 15"
+          ],
+          "notes": "~5 min. Run it. With real sizes (elliptic curves, very large values), the eavesdropper cannot compute the key from the public numbers."
+        },
+        {
+          "type": "bigidea",
+          "tag": "5.8 · Forward secrecy",
+          "title": "Forward secrecy",
+          "statement": "New secrets (6 and 15) are chosen for **every session** and thrown away. A server private key stolen later **cannot decrypt** recorded sessions.",
+          "sub": "That property is **forward secrecy**.",
+          "notes": "~2 min. Ask: what would the thief need to decrypt an old session? (The thrown-away secrets 6 or 15.)"
+        },
+        {
+          "type": "table",
+          "tag": "5.8 · TLS versions",
+          "title": "TLS 1.2 vs TLS 1.3",
+          "headers": [
+            "Criterion",
+            "TLS 1.2",
+            "TLS 1.3"
+          ],
+          "rows": [
+            [
+              "Round trips before data",
+              "2",
+              "1"
+            ],
+            [
+              "Key exchange",
+              "RSA transport or (EC)DHE",
+              "(EC)DHE only: forward secrecy"
+            ],
+            [
+              "Ciphers",
+              "Many, incl. weak RC4",
+              "Only AEAD: AES-GCM, ChaCha20"
+            ]
+          ],
+          "notes": "~3 min. AEAD ciphers encrypt and authenticate in one step. Lab: openssl s_client -connect example.com:443 -tls1_3 shows the certificate chain, Protocol TLSv1.3 and the cipher [verify]."
+        },
+        {
+          "type": "question",
+          "tag": "ConcepTest 4 · 5.8",
+          "question": "A man in the middle runs a separate Diffie-Hellman exchange with the browser and with the bank. What makes the browser reject it?",
+          "options": [
+            "The ClientHello random number",
+            "Diffie-Hellman itself, because the shares are secret",
+            "The CertificateVerify signature, which needs the bank's private key",
+            "The record protocol's encryption"
+          ],
+          "answer": "C",
+          "explain": "Only the bank's private key can sign the handshake for the bank's certificate.",
+          "notes": "~8 min. Vote, pairs, revote. A: the random numbers are public. B: Diffie-Hellman stops eavesdroppers, not a man in the middle (see 5.1: encryption alone does not stop it). D: the attacker holds both session keys, so it can encrypt too."
+        },
+        {
+          "type": "warning",
+          "tag": "5.8 · Common mistake",
+          "title": "The padlock does not mean the site is safe",
+          "wrong": {
+            "text": "\"The **padlock** means the website is safe.\""
+          },
+          "right": {
+            "text": "It proves only an encrypted connection to a server that owns a certificate **for that name**. `esewa-login-help.com` can have a valid one. Read the address."
+          },
+          "notes": "~7 min. Show esewa-login-help.com and ask what the padlock does and does not prove, before revealing the right side."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "PGP: sign, compress, encrypt, encode",
+            "Hybrid: session key wrapped in receiver's public key",
+            "PGP web of trust; S/MIME certificate authorities",
+            "TLS: DH key share, certificate, Finished MACs",
+            "Fresh secrets per session = forward secrecy"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why does PGP use a session key?",
+            "What is forward secrecy?"
+          ],
+          "answers": [
+            "Public-key encryption is too slow for long messages; fast symmetric encryption with a one-time key, and only that short key under the receiver's public key.",
+            "Fresh secrets per session are thrown away, so a later-stolen server private key cannot decrypt recorded sessions."
+          ],
+          "notes": "~4 min. Collect the slips."
+        }
+      ]
+    },
+    {
+      "title": "IPSec and unit review",
+      "topics": "5.9",
+      "objectives": [
+        "Explain AH, ESP, SA, SPI and IKE",
+        "Compare transport and tunnel mode",
+        "Calculate ESP packet size in both modes",
+        "Recommend and justify network controls for a cooperative"
+      ],
+      "notes": "Session 8 of 8 (60 min). Today: IPSec, the ESP size calculation, and a group design task that pulls the whole unit together.",
+      "slides": [
+        {
+          "type": "starter",
+          "tag": "Recall · 5.8 check",
+          "questions": [
+            "Which handshake message stops a man in the middle from posing as the server, and how?",
+            "Explain forward secrecy using the toy Diffie-Hellman numbers.",
+            "Why should a server administrator in 2026 disable TLS 1.0 and 1.1?"
+          ],
+          "answers": [
+            "Certificate with CertificateVerify: the server signs the handshake with its private key, which the MITM lacks.",
+            "Secrets 6 and 15 give key 2 and are thrown away; a later-stolen private key cannot recover them.",
+            "Deprecated (2021), old hashes (MD5, SHA-1); leaving them on allows downgrade to a weaker version."
+          ],
+          "notes": "~5 min. Alone, then compare."
+        },
+        {
+          "type": "concept",
+          "tag": "5.9 · Definition",
+          "title": "IPSec: protecting every IP packet",
+          "points": [
+            "**AH**: integrity + authentication, incl. fixed IP header; no encryption",
+            "**ESP**: encryption, usually + integrity",
+            "**SA**: one-way agreement, named by an **SPI**",
+            "**IKE** (UDP 500) negotiates SAs with Diffie-Hellman",
+            "Sequence numbers: **anti-replay**"
+          ],
+          "notes": "~4 min. The bank of Figure 5.4 runs a dozen programs between offices; adding TLS to each would take months. IPSec protects every packet at the network layer. An SA is identified by the SPI (Security Parameter Index), the destination address and the protocol; a two-way link needs two SAs. NAT is what a router does when it rewrites private addresses such as 192.168.1.5 into its one public address."
+        },
+        {
+          "type": "table",
+          "tag": "5.9 · AH vs ESP",
+          "title": "AH vs ESP",
+          "headers": [
+            "Criterion",
+            "AH",
+            "ESP"
+          ],
+          "rows": [
+            [
+              "Encryption",
+              "No",
+              "Yes"
+            ],
+            [
+              "Authenticates",
+              "Payload + fixed IP header",
+              "ESP header, payload, trailer"
+            ],
+            [
+              "Through NAT",
+              "No: NAT changes the address",
+              "Yes, NAT traversal UDP 4500"
+            ],
+            [
+              "IP protocol number",
+              "51",
+              "50"
+            ]
+          ],
+          "caption": "ESP with integrity is used almost everywhere; AH is rare.",
+          "notes": "~3 min. Misconception: AH is not the secure one because it authenticates more; it encrypts nothing and fails through NAT."
+        },
+        {
+          "type": "diagram",
+          "tag": "5.9 · Figure 5.12",
+          "title": "ESP packet layout in each mode",
+          "mermaid": "flowchart TB\n  subgraph TR[Transport mode]\n    direction LR\n    a1[Original IP header] --- a2[ESP header] --- a3[TCP + data: encrypted] --- a4[ESP trailer] --- a5[ICV]\n  end\n  subgraph TU[Tunnel mode]\n    direction LR\n    b1[New IP header] --- b2[ESP header] --- b3[Original IP header + TCP + data: encrypted] --- b4[ESP trailer] --- b5[ICV]\n  end\n  TR ~~~ TU",
+          "caption": "Figure 5.12: tunnel mode encrypts the original IP header too and adds a new one.",
+          "notes": "~3 min. Definitions: transport mode protects the payload and keeps the original IP header (host to host). Tunnel mode protects the whole original packet and adds a new outer header (gateway to gateway, site-to-site VPN)."
+        },
+        {
+          "type": "table",
+          "tag": "5.9 · Modes",
+          "title": "Transport mode vs tunnel mode",
+          "headers": [
+            "Criterion",
+            "Transport",
+            "Tunnel"
+          ],
+          "rows": [
+            [
+              "Protects",
+              "Payload only",
+              "Whole original packet"
+            ],
+            [
+              "Header on the Internet",
+              "Real hosts' addresses",
+              "Only the gateways'"
+            ],
+            [
+              "Used between",
+              "Two hosts",
+              "Two gateways, or host and gateway"
+            ],
+            [
+              "Overhead",
+              "Smaller",
+              "+ one IP header (20 bytes)"
+            ]
+          ],
+          "notes": "~3 min. Ask: which does the bank's Pokhara-Kathmandu VPN use, and why? (Tunnel: gateways protect every host behind them and hide inside addresses.)"
+        },
+        {
+          "type": "table",
+          "tag": "5.9 · Example",
+          "title": "ESP overhead for a 1400-byte packet",
+          "lead": "Header 8 · IV 16 · encrypted (data + 2, round up to 16) · ICV 16 · + IP header 20",
+          "headers": [
+            "Step",
+            "Working",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Tunnel: data + trailer",
+              "1400 + 2 = 1402 → 1408",
+              "Padding 6"
+            ],
+            [
+              "Tunnel: total",
+              "20 + 8 + 16 + 1408 + 16",
+              "1468 bytes"
+            ],
+            [
+              "Transport: data + trailer",
+              "1380 + 2 = 1382 → 1392",
+              "Padding 10"
+            ],
+            [
+              "Transport: total",
+              "20 + 8 + 16 + 1392 + 16",
+              "1452 bytes"
+            ],
+            [
+              "Conclude",
+              "Tunnel costs 16 more",
+              "1468 fits 1500 MTU"
+            ]
+          ],
+          "reveal": true,
+          "caption": "IPv4 packet: 20-byte header + 1380-byte TCP segment. AES-CBC, HMAC-SHA-256-128.",
+          "notes": "~12 min. Board work. Write the five parts in a fixed order each time. Common errors: padding the data before adding the 2-byte trailer, forgetting the IV, and forgetting that tunnel mode encrypts the original 20-byte header too. Conclude: a full 1500-byte original would not fit a 1500-byte Ethernet link, so VPN gateways lower the MTU (largest packet size) or fragment."
+        },
+        {
+          "type": "activity",
+          "tag": "5.9 · Try box",
+          "title": "Your turn: a 500-byte packet",
+          "mode": "individual",
+          "minutes": 8,
+          "steps": [
+            "Original IPv4 packet **500** bytes: 20 header, 480 TCP",
+            "Tunnel: 500 + 2 = 502; next multiple of 16?",
+            "Tunnel: padding and total",
+            "Transport: padding and total"
+          ],
+          "notes": "~7 min. Alone 5 min, then compare. Answer on the next slide."
+        },
+        {
+          "type": "table",
+          "tag": "5.9 · Try box",
+          "title": "Check: the 500-byte packet",
+          "headers": [
+            "Mode",
+            "Encrypted part",
+            "Total"
+          ],
+          "rows": [
+            [
+              "Tunnel",
+              "502 → 512 (padding 10)",
+              "20 + 8 + 16 + 512 + 16 = 572"
+            ],
+            [
+              "Transport",
+              "482 → 496 (padding 14)",
+              "20 + 8 + 16 + 496 + 16 = 556"
+            ]
+          ],
+          "notes": "~1 min. Q12 (1000 bytes) is the same method: set it as revision."
+        },
+        {
+          "type": "activity",
+          "tag": "In-class activity · Q13",
+          "title": "Butwal cooperative network design",
+          "mode": "groups",
+          "minutes": 17,
+          "steps": [
+            "**Think (3 min)**: list the three 5.1 threats you fear most",
+            "**Group (9 min)**: draw DMZ, segments, VPN, IDS; write four first-match rules ending in deny",
+            "**Share (5 min)**: two groups present; the class finds a packet that passes a rule it should not"
+          ],
+          "notes": "~17 min. Groups of three. Brief: 20 PCs, a public website, a MySQL members database, a branch in Bhairahawa, staff who work from home. Expected: web server in the DMZ; MySQL inside, 3306 reachable only from the web server, never from the Internet; site-to-site IPSec tunnel-mode VPN to Bhairahawa; remote-access VPN with two-factor login for home workers; HTTPS on the website; NIDS on the DMZ, HIDS on the database server; specific denies above broad allows and a default deny. Each control justified by a goal and by easiest penetration (the home-worker VPN password is the weakest point)."
+        },
+        {
+          "type": "summary",
+          "points": [
+            "AH authenticates only; ESP encrypts and authenticates",
+            "SAs are one-way; IKE sets them up",
+            "Transport: host to host; tunnel: gateway to gateway",
+            "ESP size: 8 + 16 + (data + 2 → ×16) + 16 + 20",
+            "Unit 5: threats → controls → protocols by layer"
+          ],
+          "notes": "~1 min. Read the points with the class."
+        },
+        {
+          "type": "exit",
+          "questions": [
+            "Why does a site-to-site VPN use tunnel mode?",
+            "Why does AH fail through NAT?"
+          ],
+          "answers": [
+            "It protects the whole original packet and hides inside addresses; the gateways protect every host behind them.",
+            "AH authenticates the IP addresses; NAT changes the source address, so the check fails."
+          ],
+          "notes": "~4 min. Collect the slips. Set Q12 as revision."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "score": 8.5,
+  "verdict": "PASS",
+  "issues": [
+    {"severity": "minor", "where": "Session 5, slide 'Seven proposals for multilevel security'", "problem": "The guide says to build the comparison table on the board row by row, but the slide showed all seven rows at once in a small font.", "fix": "Set reveal: true (7 rows over ~5 min, about 40 s per row) and changed the speaker notes to say reveal row by row.", "fixed": true},
+    {"severity": "minor", "where": "Session 1, slide 'Access control, authentication, availability'", "problem": "Long cells made the builder shrink the table to a small font that is hard to read from the back of the room.", "fix": "Shortened the cells (same meaning as the notes) so the table renders at full size.", "fixed": true},
+    {"severity": "minor", "where": "Session 1, slide 'Three kinds of integrity' and fill-in Session 1 item 2", "problem": "The 'Control' column for logical integrity held an example (roll number changed in marks too), not a control. Long cells also shrank the font.", "fix": "Renamed the column to 'Example or control' on the slide and the fill-in sheet, and shortened the cells on the slide.", "fixed": true},
+    {"severity": "minor", "where": "Session 5 starter, Q2", "problem": "'The summary table above' (taken from the notes) means nothing on a slide in session 5.", "fix": "Changed it to 'The session 3 summary table (aid by hall and gender)'. The question is otherwise word for word.", "fixed": true}
+  ]
+}

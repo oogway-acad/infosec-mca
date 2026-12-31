@@ -1,0 +1,62 @@
+{
+  "score": 8.5,
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "where": "Session 4, ConcepTest 2 notes (slide 4.9)",
+      "problem": "Notes say students can 'go back one slide' for the draft table, but the previous slide is the interactive activity; the draft table is five slides back.",
+      "fix": "Notes now point to fill-in item 4 or the first-draft table slide. (Tried putting the table on the vote slide, but then the builder flagged option A as too long, so I reverted that.)",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Session 7, toy PGP code (slide 7.5)",
+      "problem": "The program output (hash 2523, signature 1700, wrapped key 2790) appears only in the speaker notes. Fill-in S7 item 4 asks for 2790.",
+      "fix": "Added a final comment line with the output (18 lines, each line 70 chars or fewer). The excerpt still runs and prints the notes' output. (Callouts were tried first, but the code then needed a 12pt font, so I removed them.)",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Session 3 starter Q3 (slide 3.1)",
+      "problem": "'In the scan output above' has nothing above it on a slide.",
+      "fix": "Changed it to 'In the session 2 scan output'. The rest of the 5.1 check wording is unchanged.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Session 2, DoS bigidea (slide 2.2)",
+      "problem": "The title 'Denial of service breaks availability' gives away the answer to the notes' question 'which goal?'.",
+      "fix": "Retitled it 'DoS and DDoS: stopping authorized use'.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Session 6, layer table notes (slide 6.9)",
+      "problem": "The notes say to have the class fill the Protects column 'before revealing it', but the column is already visible.",
+      "fix": "Replaced that with a question about why IPSec covers more traffic than TLS.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Session 6, SPF/DKIM/DMARC (slide 6.5)",
+      "problem": "The bullet 'Do not encrypt' reads like an instruction.",
+      "fix": "Changed it to 'Neither encrypts the message'.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "Figure 5.8 (slide 6.2) and SYN flood (slide 2.4)",
+      "problem": "Wide LR flowcharts with small labels and a lot of empty space.",
+      "fix": "Switched both to TB. The labels are a little larger, but they are still mermaid default size.",
+      "fixed": true
+    },
+    {
+      "severity": "minor",
+      "where": "ConcepTest 3 option C (slide 5.11)",
+      "problem": "The builder shrinks the long option C, so it prints noticeably smaller than A, B and D.",
+      "fix": "Not fixed: the guide's ConcepTest wording must be used word for word, and the text is still legible.",
+      "fixed": false
+    }
+  ]
+}
